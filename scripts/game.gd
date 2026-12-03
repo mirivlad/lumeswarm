@@ -56,16 +56,20 @@ var shake = 0.0
 var flash = 0.0
 var smoke = false
 var audio = preload("res://scripts/audio.gd").new()
+var music = preload("res://scripts/music.gd").new()
 
 func _ready() -> void:
 	rng.randomize()
 	add_child(audio)
+	add_child(music)
 	for i in range(100):
 		stars.append(Vector3(rng.randf_range(0, SIZE.x), rng.randf_range(0, SIZE.y), rng.randf_range(0.3, 1.7)))
 	load_profile()
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	if smoke:
 		run_smoke()
+	else:
+		music.play_track("menu")
 
 func load_profile() -> void:
 	var cfg = ConfigFile.new()
@@ -113,6 +117,8 @@ func start_run() -> void:
 	choices.clear()
 	state = "run"
 	sound("confirm")
+	if not smoke:
+		music.begin_run()
 
 func finish_run() -> void:
 	if state != "run":
@@ -122,6 +128,7 @@ func finish_run() -> void:
 	best = maxi(best, int(elapsed))
 	if not smoke:
 		save_profile()
+		music.play_track("defeat")
 
 func threshold() -> int:
 	return 5 + (level - 1) * 3
@@ -198,11 +205,13 @@ func clamp_position(p: Vector2) -> Vector2:
 func toggle_pause() -> void:
 	if state == "run":
 		state = "paused"
+		music.set_run_paused(true)
 		touch_id = -1
 		mouse_held = false
 		target = player
 	elif state == "paused":
 		state = "run"
+		music.set_run_paused(false)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED and state == "run":
@@ -234,6 +243,8 @@ func _process(delta: float) -> void:
 	world_time += minf(delta, 0.05)
 	if state == "run":
 		tick(minf(delta, 0.05))
+		if state == "run" and not smoke:
+			music.update_combat(elapsed, hp, max_hp, drones, enemies.size())
 	queue_redraw()
 
 func drone_position(i: int) -> Vector2:
@@ -476,5 +487,9 @@ func run_smoke() -> void:
 	assert(state == "over" and hp == 0)
 	start_run()
 	assert(drones == 3 and level == 1 and enemies.is_empty())
+	assert(music.select_combat(10, 5, 5, 3, 0) == "gameplay")
+	assert(music.select_combat(30, 5, 5, 10, 0) == "power")
+	assert(music.select_combat(30, 1, 5, 10, 0) == "pressure")
+	assert(music.select_combat(30, 5, 5, 3, 15) == "pressure")
 	print("SMOKE PASS: movement, simulation, bullet hit, pickup, perks, pause, death and restart")
 	get_tree().quit()

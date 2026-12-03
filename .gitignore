@@ -4,3 +4,9 @@ build/
 *.aab
 *.keystore
 export_credentials.cfg
+
+# User-supplied soundtrack; keep local until redistribution terms are verified.
+/assets/music/*.ogg
+/assets/music/*.ogg.import
+/assets/music/*.mp3
+/assets/music/*.wav

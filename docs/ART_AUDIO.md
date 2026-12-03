@@ -16,3 +16,7 @@
 Проверять лицензию каждого файла и фиксировать источник, автора, лицензию, модификации в ASSET_LICENSES.md. Не использовать NC и ассеты с запретом распространения исходников. Пользовательская музыка включается после проверки прав на распространение. Пока никакие сторонние файлы не скачаны. Семь временных SFX генерируются скриптом tools/generate_sfx.py.
 
 Godot audio buses: Master / Music / SFX / UI. Ограничение повторов звуков, вариации тембра, громкости, музыкальные pickup-звуки в тональности фактического трека.
+
+## Music controller (prototype)
+Two players on Music bus; fade between independent arrangements, no assumed beat alignment.
+Menu and game-over events select tracks. Combat intensity uses damage, enemy density and swarm size, with a 12-second minimum hold and pressure hysteresis. Backgrounding/pause pauses playback. The second biome, boss and victory IDs are reserved until gameplay implements those events. User music is optional, local-only pending rights review.

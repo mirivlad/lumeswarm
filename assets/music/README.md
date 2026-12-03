@@ -1,4 +1,16 @@
-# Music
-Пользовательские композиции будут импортированы после получения файлов:
-01_menu, 02_gameplay, 03_pressure, 04_power, 05_nebula, 06_boss, 07_defeat, 08_victory.
-Предпочтительно WAV или FLAC оригиналы; игровые версии OGG с проверенными петлями.
+# Soundtrack
+
+The optional soundtrack is provided separately. Extract the prepared music archive into the project root (it contains assets/music/01_menu.ogg etc.). Import in Godot 4 before running/exporting. The source-only project also runs without music.
+
+| File | Role |
+|---|---|
+| 01_menu.ogg | Menu |
+| 02_gameplay.ogg | Gameplay |
+| 03_pressure.ogg | High pressure |
+| 04_power.ogg | Swarm power |
+| 05_nebula.ogg | Second biome (future) |
+| 06_boss.ogg | Boss (future) |
+| 07_defeat.ogg | Defeat |
+| 08_victory.ogg | Victory (future) |
+
+Audio is not tracked in the public repo until redistribution rights are verified. Preserve original masters separately. Prepared tracks use Vorbis, stereo, 48 kHz, target -16 LUFS / -1.5 dBTP pre-encoding. Full-track looping is provisional, not verified seamless loops. The two result tracks are complete songs, not short stings.
