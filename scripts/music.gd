@@ -108,3 +108,11 @@ func play_track(id: String) -> void:
 		outgoing.stream_paused = false
 		fade.tween_property(outgoing, "volume_db", SILENT_DB, FADE_SECONDS).set_trans(Tween.TRANS_SINE)
 		fade.chain().tween_callback(outgoing.stop)
+
+func _exit_tree() -> void:
+	if fade != null and fade.is_valid():
+		fade.kill()
+	for player in players:
+		player.stop()
+		player.stream = null
+	streams.clear()

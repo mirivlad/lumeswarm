@@ -51,7 +51,7 @@ var bullets: Array[Dictionary] = []
 var pickups: Array[Dictionary] = []
 var particles: Array[Dictionary] = []
 var choices: Array = []
-var stars: Array[Vector3] = []
+var visuals = preload("res://scripts/visuals.gd").new()
 var shake = 0.0
 var flash = 0.0
 const SPRITE_PATHS = {
@@ -72,8 +72,6 @@ func _ready() -> void:
 	load_sprites()
 	add_child(audio)
 	add_child(music)
-	for i in range(100):
-		stars.append(Vector3(rng.randf_range(0, SIZE.x), rng.randf_range(0, SIZE.y), rng.randf_range(0.3, 1.7)))
 	load_profile()
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	if smoke:
@@ -124,6 +122,9 @@ func start_run() -> void:
 	bullets.clear()
 	pickups.clear()
 	particles.clear()
+	visuals.reset()
+	shake = 0.0
+	flash = 0.0
 	choices.clear()
 	state = "run"
 	sound("confirm")
@@ -148,6 +149,7 @@ func offer_perks() -> void:
 	state = "perk"
 	touch_id = -1
 	mouse_held = false
+	target = player
 	var pool: Array = PERKS.duplicate()
 	choices.clear()
 	while choices.size() < 3 and not pool.is_empty():
@@ -173,6 +175,7 @@ func apply_perk(id: String) -> void:
 	xp -= threshold()
 	level += 1
 	flash = 0.3
+	visuals.pulse(player, GOLD, 110.0, 0.65)
 	state = "run"
 	if xp >= threshold():
 		offer_perks()
@@ -255,6 +258,7 @@ func _process(delta: float) -> void:
 		tick(minf(delta, 0.05))
 		if state == "run" and not smoke:
 			music.update_combat(elapsed, hp, max_hp, drones, enemies.size())
+	visuals.advance(minf(delta,0.05),player,state == "run")
 	queue_redraw()
 
 func drone_position(i: int) -> Vector2:
@@ -294,6 +298,8 @@ func fire() -> void:
 		shoot(pos, aim, damage)
 
 func burst(pos: Vector2, color: Color, count: int) -> void:
+	if count >= 12:
+		visuals.pulse(pos,color,35.0 if count < 15 else 52.0)
 	for i in range(count):
 		if particles.size() >= LIMIT_PARTICLES:
 			break
@@ -414,16 +420,20 @@ func ship(pos: Vector2, radius: float, color: Color) -> void:
 	draw_circle(pos,radius*0.22,Color.WHITE)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO,SIZE),Color("#060f20"))
-	for s in stars:
-		var y = fposmod(s.y + world_time * (30 + s.z * 36), SIZE.y)
-		draw_circle(Vector2(s.x,y),s.z,Color(0.43,0.72,0.88,0.25+s.z*0.12))
+	visuals.background(self, player if state != "menu" else SIZE*0.5)
 	if state != "menu":
+		var jolt = Vector2(sin(world_time*85),cos(world_time*103))*shake if state == "run" else Vector2.ZERO
+		draw_set_transform(jolt)
+		visuals.underlay(self)
 		for item in pickups:
-			draw_circle(item.p,10,Color(GOLD,0.10))
-			draw_circle(item.p,4,GOLD)
+			visuals.glow(self,item.p,15,Color(GOLD,0.6))
+			var d = 5.0 + sin(world_time*7+item.p.x)*1.2
+			draw_colored_polygon(PackedVector2Array([item.p+Vector2(0,-d),item.p+Vector2(d,0),item.p+Vector2(0,d),item.p+Vector2(-d,0)]),GOLD)
+			draw_circle(item.p,1.7,Color.WHITE)
 		for p in particles:
-			draw_circle(p.p,2.4,Color(p.c,clampf(p.life*2.5,0,1)))
+			var opacity = clampf(p.life*2.5,0,1)
+			draw_line(p.p,p.p-p.v*0.035,Color(p.c,opacity*0.6),2.0,true)
+			draw_circle(p.p,1.8,Color(p.c,opacity))
 		for e in enemies:
 			var enemy_id = "enemy_heavy" if e.heavy else "enemy_light"
 			if not draw_sprite(enemy_id, e.p, 62.0 if e.heavy else 34.0):
@@ -432,15 +442,23 @@ func _draw() -> void:
 				draw_arc(e.p,e.r,0,TAU,20,RED,2,true)
 				draw_circle(e.p,5,GOLD if e.heavy else RED)
 		for b in bullets:
-			draw_line(b.p,b.p-b.v.normalized()*16,CYAN,3,true)
+			var tail = b.p-b.v.normalized()*20
+			draw_line(b.p,tail,Color(CYAN,0.14),9,true)
+			draw_line(b.p,tail,CYAN,3,true)
+			draw_line(b.p,b.p-b.v.normalized()*10,Color("#e7fffb"),1.4,true)
 		for i in range(drones):
 			var pos = drone_position(i)
 			draw_line(pos+Vector2(0,8),pos+Vector2(0,19),Color(CYAN,0.25),3)
 			ship(pos,7,PURPLE if i%3==0 else CYAN)
+		visuals.glow(self,player+Vector2(0,17),30,Color(CYAN,0.32))
 		if invuln <= 0 or int(world_time*14)%2 == 0:
 			ship(player,20,CYAN)
+		if invuln > 0:
+			draw_arc(player,29,0,TAU,36,Color(CYAN,0.48),2,true)
 		if flash > 0:
-			draw_circle(player,80*(1-flash),Color(CYAN,flash*0.5))
+			visuals.glow(self,player,80*(1-flash),Color(CYAN,flash*0.6))
+		visuals.overlay(self)
+		draw_set_transform(Vector2.ZERO)
 		draw_rect(Rect2(0,0,SIZE.x,98),Color(0.02,0.05,0.09,0.94))
 		text_at("Ур. %d   Рой %d   %ds" % [level,drones,int(elapsed)],Vector2(16,32),21)
 		text_at("Корпус %d/%d   Уничтожено %d" % [hp,max_hp,kills],Vector2(16,60),17)
@@ -450,14 +468,16 @@ func _draw() -> void:
 		text_at("II",Vector2(436,49),24)
 	if state == "run":
 		return
-	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.015,0.03,0.07,0.86))
+	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.015,0.03,0.07,0.43 if state == "menu" else 0.83))
 	match state:
 		"menu":
-			draw_sprite("player", Vector2(240, 136), 170.0)
+			visuals.glow(self,Vector2(240,136),105,Color(CYAN,0.22))
+			draw_sprite("player", Vector2(240, 136+sin(world_time*1.5)*5), 170.0)
 			centered("СВЕТОРОЙ",260,48,CYAN)
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
 			centered("Перетаскивай ядро — огонь автоматический",435,17)
+			centered("0.1.0 • TEST FLIGHT",810,15,Color("#85a6b8"))
 			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
 			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
 		"over":

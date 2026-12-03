@@ -10,3 +10,5 @@ export_credentials.cfg
 /assets/music/*.ogg.import
 /assets/music/*.mp3
 /assets/music/*.wav
+/Lumeswarm_music_ogg.zip
+/Lumeswarm_sprites.zip

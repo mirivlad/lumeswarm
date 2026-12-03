@@ -1,9 +1,9 @@
 # Lumeswarm sprite pack
 
-Extract Lumeswarm_sprites.zip into the project root and import with Godot.
+The optimized sprite files are included in this repository; import with Godot.
 Transparent PNGs with padded, square canvases. Current game uses player, combat_drone, enemy_light and enemy_heavy. Replicator and guardian are reserved for later mechanics, not decorative substitutes for implemented enemies.
 
-The project can still run without the sprite pack (geometric fallback). Once the actual files are installed, commit them with their import settings and update the asset manifest.
+The project can still run without the sprite pack (geometric fallback). PNG files and import settings are tracked with the asset manifest.
 
 | Sprite | Texture | Logical draw size |
 |---|---:|---:|
