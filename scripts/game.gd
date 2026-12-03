@@ -54,12 +54,22 @@ var choices: Array = []
 var stars: Array[Vector3] = []
 var shake = 0.0
 var flash = 0.0
+const SPRITE_PATHS = {
+	"player": "player",
+	"combat_drone": "combat_drone",
+	"replicator": "replicator",
+	"enemy_light": "enemy_light",
+	"enemy_heavy": "enemy_heavy",
+	"guardian": "guardian",
+}
+var sprites: Dictionary = {}
 var smoke = false
 var audio = preload("res://scripts/audio.gd").new()
 var music = preload("res://scripts/music.gd").new()
 
 func _ready() -> void:
 	rng.randomize()
+	load_sprites()
 	add_child(audio)
 	add_child(music)
 	for i in range(100):
@@ -378,7 +388,27 @@ func button_box(rect: Rect2, label: String) -> void:
 	draw_rect(rect,CYAN,false,1.5)
 	centered(label,rect.position.y + rect.size.y / 2 + 8,25,CYAN)
 
+func load_sprites() -> void:
+	for id in SPRITE_PATHS:
+		var path = "res://assets/sprites/%s.png" % SPRITE_PATHS[id]
+		if ResourceLoader.exists(path):
+			var texture = ResourceLoader.load(path) as Texture2D
+			if texture != null:
+				sprites[id] = texture
+
+func draw_sprite(id: String, pos: Vector2, width: float, tint: Color = Color.WHITE) -> bool:
+	if not sprites.has(id):
+		return false
+	var texture: Texture2D = sprites[id]
+	var extent = Vector2(width, width * float(texture.get_height()) / maxf(1.0, texture.get_width()))
+	draw_texture_rect(texture, Rect2(pos - extent * 0.5, extent), false, tint)
+	return true
+
 func ship(pos: Vector2, radius: float, color: Color) -> void:
+	var id = "player" if radius > 10 else "combat_drone"
+	var width = 56.0 if id == "player" else 25.0
+	if draw_sprite(id, pos, width):
+		return
 	draw_circle(pos,radius*1.7,Color(color,0.08))
 	draw_colored_polygon(PackedVector2Array([pos+Vector2(0,-radius),pos+Vector2(radius*0.8,radius),pos+Vector2(0,radius*0.5),pos+Vector2(-radius*0.8,radius)]),color)
 	draw_circle(pos,radius*0.22,Color.WHITE)
@@ -395,10 +425,12 @@ func _draw() -> void:
 		for p in particles:
 			draw_circle(p.p,2.4,Color(p.c,clampf(p.life*2.5,0,1)))
 		for e in enemies:
-			draw_circle(e.p,e.r+6,Color(RED,0.12))
-			draw_circle(e.p,e.r,Color("#6b244f"))
-			draw_arc(e.p,e.r,0,TAU,20,RED,2,true)
-			draw_circle(e.p,5,GOLD if e.heavy else RED)
+			var enemy_id = "enemy_heavy" if e.heavy else "enemy_light"
+			if not draw_sprite(enemy_id, e.p, 62.0 if e.heavy else 34.0):
+				draw_circle(e.p,e.r+6,Color(RED,0.12))
+				draw_circle(e.p,e.r,Color("#6b244f"))
+				draw_arc(e.p,e.r,0,TAU,20,RED,2,true)
+				draw_circle(e.p,5,GOLD if e.heavy else RED)
 		for b in bullets:
 			draw_line(b.p,b.p-b.v.normalized()*16,CYAN,3,true)
 		for i in range(drones):
@@ -421,6 +453,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.015,0.03,0.07,0.86))
 	match state:
 		"menu":
+			draw_sprite("player", Vector2(240, 136), 170.0)
 			centered("СВЕТОРОЙ",260,48,CYAN)
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
