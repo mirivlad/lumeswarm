@@ -20,3 +20,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . -- --smoke 2>&1 | tee smoke.log
           grep -q 'SMOKE PASS' smoke.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' smoke.log; then exit 1; fi
+      - name: Combat and sector regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 75 /tmp/godot --headless --path . --script tests/combat_020.gd 2>&1 | tee combat.log
+          grep -q 'COMBAT PASS' combat.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' combat.log; then exit 1; fi

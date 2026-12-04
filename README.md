@@ -24,3 +24,6 @@ godot --headless --path . -- --smoke
 
 ### 0.1.1 Android packaging repair
 The standard Godot 4.7.2 exporter output has a duplicate provider authority and a missing themed icon resource. The build script repairs both before zipalign and signing; see `tools/fix_android_export.py`. The repaired package includes ARM64 and ARMv7. Run `tests/check_android_package.py APK /path/to/aapt2` for the soundtrack-included build.
+
+### 0.2.0 — Beyond
+Three rotating sectors with different procedural backgrounds and enemy combinations. After 55 seconds in each sector a guardian boss appears; defeating it opens the next sector. Waves include a lull. Seven enemy archetypes, enemy projectile patterns and telegraphed sniper attacks. Twelve perks total, including five new weapons/support upgrades. Damage feedback has been strengthened and Android vibration enabled. Current specialized enemies share the existing sprite families; additional art, artifacts and persistent upgrade trees are future work.

@@ -3,6 +3,9 @@ extends RefCounted
 const NEBULA = preload("res://assets/backgrounds/nebula.png")
 const CURRENTS = preload("res://assets/backgrounds/currents.png")
 const GLOW = preload("res://assets/backgrounds/glow.png")
+const LIVING = preload("res://assets/backgrounds/living.png")
+const RUINS = preload("res://assets/backgrounds/ruins.png")
+const DAMAGE = preload("res://assets/backgrounds/damage.png")
 const SIZE = Vector2(480,854)
 var stars: Array[Vector4] = []
 var rings: Array[Dictionary] = []
@@ -50,9 +53,10 @@ func tiled(canvas: Node2D, tex: Texture2D, offset: Vector2, modulate_color: Colo
 		for dy in [-1,0]:
 			canvas.draw_texture_rect(tex,Rect2(Vector2(x+dx*SIZE.x,y+dy*SIZE.y),SIZE),false,modulate_color)
 
-func background(canvas: Node2D, pos: Vector2) -> void:
-	tiled(canvas,NEBULA,Vector2((240-pos.x)*0.065,time*12),Color.WHITE)
-	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.17,time*31),Color(0.8,0.9,1,0.75))
+func background(canvas: Node2D, pos: Vector2, biome: int = 0) -> void:
+	var tex: Texture2D = [NEBULA,LIVING,RUINS][biome]
+	tiled(canvas,tex,Vector2((240-pos.x)*0.065,time*12),Color.WHITE)
+	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.17,time*31),[Color(0.8,0.9,1,0.75),Color(0.5,1,0.6,0.75),Color(1,0.65,0.2,0.65)][biome])
 	for s in stars:
 		var depth = s.z
 		var point = Vector2(fposmod(s.x+(240-pos.x)*depth*0.26,480),fposmod(s.y+time*(13+depth*145),854))
@@ -81,3 +85,11 @@ func overlay(canvas: Node2D) -> void:
 		canvas.draw_arc(ring.p,r,0,TAU,32,Color(ring.c,a*0.7),1.0+a*2.0,true)
 		if t < 0.22:
 			glow(canvas,ring.p,ring.r*0.5,Color(1,1,1,(1-t/0.22)*0.65))
+
+func damage_overlay(canvas: Node2D, hit: float, health: float) -> void:
+	var critical = (0.25+0.16*sin(time*6)) if health<=0.35 else 0.0
+	var strength = maxf(critical,clampf(hit/0.65,0,1)*0.95)
+	if strength > 0:
+		canvas.draw_texture_rect(DAMAGE,Rect2(Vector2.ZERO,SIZE),false,Color(1,1,1,strength))
+		if hit>0.40:
+			canvas.draw_rect(Rect2(Vector2.ZERO,SIZE),Color(1,0.08,0.14,(hit-0.40)*0.48))

@@ -34,3 +34,17 @@ yy,xx=np.mgrid[-1:1:128j,-1:1:128j]
 r=np.sqrt(xx*xx+yy*yy)
 a=np.exp(-r*r*5.5)*np.clip((1-r)*5,0,1)
 save("glow.png",np.stack([np.ones_like(a)*255]*3+[a*255],axis=-1))
+# Different periodic structures, not merely recolored starfields.
+n=fbm(); m=fbm()
+cell=(0.5+0.5*np.cos(2*np.pi*(u*3+0.7*np.sin(v*2*np.pi)+n)))**7
+membrane=cell*np.clip((m-.27)*2,0,1)
+save("living.png",np.stack([8+membrane*32+n*19,13+membrane*66+m*20,24+membrane*46+n*30],axis=-1))
+n=fbm(); m=fbm()
+girders=(np.abs(np.sin(2*np.pi*(u*3+v*2)))<0.08).astype(float)
+cross=(np.abs(np.sin(2*np.pi*(v*5-u)))<0.05).astype(float)
+ruins=(girders*.65+cross*.40)*np.clip((n-.30)*3,0,1)
+save("ruins.png",np.stack([12+n*22+ruins*64,10+m*15+ruins*39,19+m*16+ruins*20],axis=-1))
+Y,X=np.mgrid[0:256,0:144]
+d=np.maximum(np.abs((X-71.5)/71.5),np.abs((Y-127.5)/127.5))
+alpha=np.clip((d-.55)/.45,0,1)**2
+save("damage.png",np.stack([np.ones_like(d)*255,np.ones_like(d)*22,np.ones_like(d)*45,alpha*255],axis=-1))

@@ -48,7 +48,7 @@ func get_track(id: String) -> AudioStream:
 	streams[id] = stream
 	return stream
 
-func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int) -> String:
+func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0) -> String:
 	# Pressure has priority. Hysteresis prevents rapid switching near thresholds.
 	var pressured = hp <= maxi(1, int(max_hp * 0.4)) or enemy_count >= 13
 	if current == "pressure":
@@ -57,10 +57,12 @@ func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_coun
 		return "pressure"
 	if drones >= 9:
 		return "power"
-	return "gameplay"
+	return "nebula" if biome == 1 else "gameplay"
 
-func update_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int) -> void:
-	var desired = select_combat(elapsed, hp, max_hp, drones, enemy_count)
+func update_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0) -> void:
+	var desired = select_combat(elapsed, hp, max_hp, drones, enemy_count, biome)
+	if current in ["boss","victory"]:
+		combat_changed_at = -100.0
 	if desired == current or elapsed - combat_changed_at < HOLD_SECONDS:
 		return
 	if get_track(desired) != null:

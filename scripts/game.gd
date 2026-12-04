@@ -8,7 +8,34 @@ const PURPLE = Color("#cba0ff")
 const RED = Color("#ff667f")
 const LIMIT_ENEMIES = 96
 const LIMIT_BULLETS = 240
-const LIMIT_PARTICLES = 380
+const LIMIT_PARTICLES = 480
+const LIMIT_HOSTILE = 220
+const ENEMY_DATA = {
+	"scout": [2,12.0,135.0,0.0,1],
+	"gunner": [5,17.0,85.0,1.9,3],
+	"rammer": [3,14.0,175.0,0.0,2],
+	"interceptor": [4,14.0,150.0,1.7,2],
+	"heavy": [15,25.0,60.0,2.7,5],
+	"carrier": [19,28.0,48.0,3.8,6],
+	"sniper": [7,18.0,80.0,2.8,4],
+	"boss": [240,67.0,65.0,1.6,28],
+}
+const ENEMY_COLORS = {"scout":Color("#ff839c"),"gunner":Color("#ffb85a"),"rammer":Color("#f052ba"),"interceptor":Color("#ff754b"),"heavy":Color("#b695ff"),"carrier":Color("#83f3bd"),"sniper":Color("#f7d9ff"),"boss":Color("#ff78b9")}
+var director = preload("res://scripts/director.gd").new()
+var hostile: Array[Dictionary] = []
+var beams: Array[Dictionary] = []
+var damage_flash = 0.0
+var banner = ""
+var banner_time = 0.0
+var missiles = 0
+var lightning = 0
+var piercing = 0
+var aegis = 0
+var shield_charge = 0.0
+var repair = 0
+var repair_clock = 0.0
+var weapon_clock = 0.0
+var enemy_serial = 0
 const PERKS = [
 	{"id":"drones", "title":"Репликация", "desc":"+2 боевых дрона"},
 	{"id":"fire", "title":"Перегрузка", "desc":"Скорострельность +25%"},
@@ -17,6 +44,11 @@ const PERKS = [
 	{"id":"magnet", "title":"Притяжение", "desc":"Радиус сбора +45"},
 	{"id":"speed", "title":"Форсаж", "desc":"Скорость +50"},
 	{"id":"chain", "title":"Резонанс", "desc":"Дополнительный снаряд ядра"},
+	{"id":"missiles", "title":"Ракетный модуль", "desc":"Самонаводящиеся ракеты"},
+	{"id":"lightning", "title":"Грозовой контур", "desc":"Цепной разряд по ближайшим врагам"},
+	{"id":"piercing", "title":"Ионный пробой", "desc":"Снаряды пробивают врагов"},
+	{"id":"aegis", "title":"Эгида", "desc":"Щит поглощает удар и перезаряжается"},
+	{"id":"repair", "title":"Ремонтный дрон", "desc":"Периодически восстанавливает корпус"},
 ]
 
 var rng = RandomNumberGenerator.new()
@@ -119,6 +151,20 @@ func start_run() -> void:
 	kills = 0
 	earned = 0
 	enemies.clear()
+	hostile.clear()
+	beams.clear()
+	director.reset()
+	missiles = 0
+	lightning = 0
+	piercing = 0
+	aegis = 0
+	shield_charge = 0
+	repair = 0
+	repair_clock = 0
+	weapon_clock = 0
+	damage_flash = 0
+	banner = ""
+	banner_time = 0
 	bullets.clear()
 	pickups.clear()
 	particles.clear()
@@ -159,6 +205,14 @@ func offer_perks() -> void:
 			continue
 		if perk.id == "chain" and chain >= 3:
 			continue
+		if perk.id == "fire" and interval <= 0.13: continue
+		if perk.id == "speed" and speed >= 690: continue
+		if perk.id == "magnet" and magnet >= 280: continue
+		if perk.id == "missiles" and missiles >= 4: continue
+		if perk.id == "lightning" and lightning >= 4: continue
+		if perk.id == "piercing" and piercing >= 3: continue
+		if perk.id == "aegis" and aegis >= 3: continue
+		if perk.id == "repair" and repair >= 3: continue
 		choices.append(perk)
 
 func apply_perk(id: String) -> void:
@@ -172,6 +226,13 @@ func apply_perk(id: String) -> void:
 		"magnet": magnet += 45
 		"speed": speed += 50
 		"chain": chain = mini(3, chain + 1)
+		"missiles": missiles = mini(4,missiles+1)
+		"lightning": lightning = mini(4,lightning+1)
+		"piercing": piercing = mini(3,piercing+1)
+		"aegis":
+			aegis = mini(3,aegis+1)
+			shield_charge = 0
+		"repair": repair = mini(3,repair+1)
 	xp -= threshold()
 	level += 1
 	flash = 0.3
@@ -257,7 +318,8 @@ func _process(delta: float) -> void:
 	if state == "run":
 		tick(minf(delta, 0.05))
 		if state == "run" and not smoke:
-			music.update_combat(elapsed, hp, max_hp, drones, enemies.size())
+			if not director.boss_active and director.transition <= 0:
+				music.update_combat(elapsed, hp, max_hp, drones, enemies.size(), director.biome())
 	visuals.advance(minf(delta,0.05),player,state == "run")
 	queue_redraw()
 
@@ -266,18 +328,172 @@ func drone_position(i: int) -> Vector2:
 	var angle = elapsed * (0.8 if i % 2 == 0 else -0.5) + i * 2.39996
 	return player + Vector2.from_angle(angle) * (27.0 + ring * 18.0 + i % 3 * 5)
 
-func spawn_enemy() -> void:
-	if enemies.size() >= LIMIT_ENEMIES:
-		return
-	var tier = int(elapsed / 24.0)
-	var heavy = elapsed > 14 and rng.randf() < 0.18
-	var r = 22.0 if heavy else 12.0
-	var health = (4 if heavy else 1) + tier
-	enemies.append({"p": Vector2(rng.randf_range(25,455), -30), "hp":health, "r":r, "v":rng.randf_range(95,150) + tier * 11, "heavy":heavy, "phase":rng.randf_range(0,TAU)})
+func announce(message: String, duration: float) -> void:
+	banner = message
+	banner_time = duration
 
-func shoot(p: Vector2, direction: Vector2, amount: int) -> void:
+func spawn_kind(kind: String, pos: Vector2) -> void:
+	if enemies.size() >= LIMIT_ENEMIES: return
+	enemy_serial += 1
+	var spec = ENEMY_DATA[kind]
+	var scale_hp = 1.0 + director.sector*0.30
+	var health = int(ceil(spec[0]*scale_hp))
+	if kind == "boss":
+		health += director.sector*95
+	var start = pos
+	if kind == "interceptor":
+		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
+	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4]})
+
+func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
-		bullets.append({"p":p, "prev":p, "v":direction * 690.0, "damage":amount})
+		bullets.append({"p":p,"prev":p,"v":direction*(420.0 if kind == "missile" else 690.0),"damage":amount,"kind":kind,"pierce":piercing if kind == "plasma" else 0,"hit_ids":[]})
+
+func enemy_shot(pos: Vector2, direction: Vector2, speed_: float = 220.0, radius: float = 5.0) -> void:
+	if hostile.size() < LIMIT_HOSTILE:
+		hostile.append({"p":pos,"v":direction.normalized()*speed_,"r":radius,"life":7.0})
+
+func spread(pos: Vector2, direction: Vector2, n: int, angle: float, velocity: float) -> void:
+	for i in range(n):
+		enemy_shot(pos,direction.rotated((i-(n-1)*0.5)*angle),velocity,5.5)
+
+func hurt_player(amount: int = 1) -> void:
+	if invuln > 0 or state != "run": return
+	if aegis > 0 and shield_charge <= 0:
+		shield_charge = 16.0 - aegis*3.0
+		invuln = 0.45
+		visuals.pulse(player,CYAN,105,0.6)
+		sound("confirm")
+		return
+	hp = maxi(0,hp-amount)
+	damage_flash = 0.65
+	shake = 13
+	invuln = 0.85
+	sound("hurt")
+	visuals.pulse(player,RED,112,0.65)
+	burst(player,RED,30)
+	if OS.has_feature("android") and not smoke:
+		Input.vibrate_handheld(65)
+	if hp == 0: finish_run()
+
+func update_enemy(e: Dictionary,dt: float) -> void:
+	var kind: String = e.get("kind","scout")
+	e.age = float(e.get("age",0.0))+dt
+	e.hit = maxf(0,float(e.get("hit",0.0))-dt)
+	var move = Vector2(sin(elapsed*2+e.phase)*48,e.v)
+	match kind:
+		"rammer":
+			if e.p.y > 105:
+				move = e.p.direction_to(player)*float(e.v)
+		"interceptor":
+			move = Vector2(float(e.get("side",1.0))*float(e.v),65+sin(e.age*3)*38)
+		"gunner","sniper","carrier","heavy":
+			move = Vector2(sin(e.age*1.6+e.phase)*55,float(e.v)*(0.30 if e.p.y>270 else 1.0))
+		"boss":
+			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*95,0)
+	e.p += move*dt
+	if kind == "boss" or kind in ["gunner","sniper","carrier","heavy"]:
+		e.p.x = clampf(e.p.x, float(e.r),480-float(e.r))
+	if e.p.y < 112 or kind not in ["gunner","sniper","carrier","heavy","interceptor","boss"]: return
+	e.fire -= dt
+	if kind == "sniper":
+		if e.warning > 0:
+			e.warning -= dt
+			if e.warning <= 0:
+				var end: Vector2 = e.p+e.aim*1100
+				beams.append({"a":e.p,"b":end,"life":0.23,"c":RED,"width":7.0})
+				if Geometry2D.get_closest_point_to_segment(player,e.p,end).distance_to(player) < 17:
+					hurt_player(2)
+				e.fire = 3.2
+		elif e.fire <= 0:
+			e.aim = e.p.direction_to(player)
+			e.warning = 0.95
+		return
+	if e.fire > 0: return
+	var aim: Vector2 = e.p.direction_to(player)
+	match kind:
+		"gunner","interceptor": enemy_shot(e.p,aim,250)
+		"heavy": spread(e.p,aim,5,0.21,200)
+		"carrier":
+			spawn_kind("scout",e.p+Vector2(-28,26))
+			spawn_kind("rammer",e.p+Vector2(28,26))
+			spread(e.p,Vector2.DOWN,3,0.25,180)
+		"boss":
+			var ratio = float(e.hp)/float(e.maxhp)
+			var n = 7 if ratio > 0.6 else 11
+			spread(e.p+Vector2(0,35),aim,n,0.17,200 if ratio>0.6 else 245)
+			if ratio <= 0.3:
+				for i in range(12):
+					enemy_shot(e.p,Vector2.from_angle(i*TAU/12+elapsed*0.2),155)
+			if ratio <= 0.6 and rng.randf()<0.45:
+				spawn_kind("rammer",e.p+Vector2(65,0))
+	e.fire = float(ENEMY_DATA[kind][3])*(0.68 if kind=="boss" and float(e.hp)/float(e.maxhp)<0.6 else 1.0)
+	visuals.pulse(e.p,ENEMY_COLORS[kind],22,0.22)
+
+func kill_enemy(index: int) -> void:
+	var e = enemies[index]
+	var kind: String = e.get("kind","scout")
+	var value = int(e.get("value",2 if e.heavy else 1))
+	enemies.remove_at(index)
+	kills += 1
+	earned += value
+	sound("explosion")
+	if kind == "boss":
+		xp += value
+		burst(e.p,GOLD,85)
+		visuals.pulse(e.p,GOLD,300,1.2)
+		director.boss_defeated(self)
+	else:
+		pickups.append({"p":e.p,"value":value})
+		burst(e.p,ENEMY_COLORS[kind],24 if e.heavy else 15)
+
+func nearest_enemy(pos: Vector2) -> Dictionary:
+	var best_: Dictionary = {}
+	var distance = INF
+	for e in enemies:
+		if e.p.y < 100: continue
+		var d = pos.distance_squared_to(e.p)
+		if d < distance:
+			distance = d
+			best_ = e
+	return best_
+
+func special_weapons(dt: float) -> void:
+	shield_charge = maxf(0,shield_charge-dt)
+	if repair > 0:
+		repair_clock += dt
+		if repair_clock >= 15.0-repair*3.0:
+			repair_clock = 0
+			if hp < max_hp:
+				hp += 1
+				visuals.pulse(player,Color("#80ff9f"),72,0.5)
+	weapon_clock -= dt
+	if weapon_clock > 0: return
+	weapon_clock = 1.25
+	if missiles > 0:
+		for i in range(missiles):
+			shoot(player+Vector2((i-(missiles-1)*0.5)*18,0),Vector2.UP,damage+3,"missile")
+	if lightning > 0:
+		var origin = player
+		var visited: Array = []
+		for i in range(lightning+1):
+			var chosen = -1
+			var dist = 240.0*240.0
+			for j in range(enemies.size()):
+				var e = enemies[j]
+				if e in visited or e.p.y<100: continue
+				var d = origin.distance_squared_to(e.p)
+				if d < dist:
+					dist = d
+					chosen = j
+			if chosen < 0: break
+			var e = enemies[chosen]
+			beams.append({"a":origin,"b":e.p,"life":0.23,"c":PURPLE,"width":3.0})
+			origin = e.p
+			visited.append(e)
+			e.hp -= damage+lightning*2
+			e.hit = 0.15
+			if e.hp <= 0: kill_enemy(chosen)
 
 func fire() -> void:
 	sound("shot")
@@ -307,80 +523,88 @@ func burst(pos: Vector2, color: Color, count: int) -> void:
 
 func tick(dt: float) -> void:
 	elapsed += dt
-	invuln = maxf(0, invuln - dt)
-	shake = maxf(0, shake - dt * 30)
-	flash = maxf(0, flash - dt)
+	invuln = maxf(0, invuln-dt)
+	shake = maxf(0,shake-dt*25)
+	flash = maxf(0,flash-dt)
+	damage_flash = maxf(0,damage_flash-dt)
+	banner_time = maxf(0,banner_time-dt)
 	var keyboard = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	if keyboard.length_squared() > 0:
-		target = clamp_position(player + keyboard * speed * dt)
-	player = player.move_toward(target, speed * dt)
-	spawn_timer -= dt
-	if spawn_timer <= 0:
-		spawn_enemy()
-		spawn_timer += maxf(0.20, 0.86 - elapsed * 0.005)
+	if keyboard.length_squared() > 0: target = clamp_position(player+keyboard*speed*dt)
+	player = player.move_toward(target,speed*dt)
+	# spawn_timer remains a test-only freeze hook.
+	if spawn_timer < 90: director.tick(self,dt)
 	fire_timer -= dt
 	if fire_timer <= 0:
 		fire()
 		fire_timer += interval
+	special_weapons(dt)
+	if state != "run": return
 	for i in range(enemies.size()-1,-1,-1):
 		var e = enemies[i]
-		e.p += Vector2(sin(elapsed * 2 + e.phase) * 48, e.v) * dt
-		if e.p.y > SIZE.y + 35:
+		update_enemy(e,dt)
+		if state != "run": return
+		if e.p.y > SIZE.y+70 or (e.get("kind","scout")=="interceptor" and (e.p.x < -90 or e.p.x > 570)):
 			enemies.remove_at(i)
-		elif e.p.distance_to(player) < e.r + 15:
-			enemies.remove_at(i)
-			burst(e.p, RED, 12)
-			if invuln <= 0:
-				hp -= 1
-				sound("hurt")
-				invuln = 0.8
-				shake = 7
-				if hp <= 0:
-					finish_run()
-					return
+		elif e.p.distance_to(player) < e.r+12:
+			if e.get("kind","scout") != "boss":
+				enemies.remove_at(i)
+				burst(e.p,RED,16)
+			hurt_player()
+			if state != "run": return
+	for i in range(hostile.size()-1,-1,-1):
+		var h = hostile[i]
+		var old: Vector2 = h.p
+		h.p += h.v*dt
+		h.life -= dt
+		if Geometry2D.get_closest_point_to_segment(player,old,h.p).distance_to(player)<12+h.r:
+			hostile.remove_at(i)
+			hurt_player()
+			if state != "run": return
+		elif h.life<=0 or h.p.x < -40 or h.p.x>520 or h.p.y < -50 or h.p.y>900:
+			hostile.remove_at(i)
 	for i in range(bullets.size()-1,-1,-1):
 		var b = bullets[i]
 		b.prev = b.p
-		b.p += b.v * dt
+		if b.kind == "missile":
+			var e = nearest_enemy(b.p)
+			if not e.is_empty():
+				var desired: Vector2 = b.p.direction_to(e.p)*420
+				b.v = b.v.lerp(desired,minf(1,dt*5)).normalized()*420
+		b.p += b.v*dt
 		var hit = false
 		for j in range(enemies.size()-1,-1,-1):
 			var e = enemies[j]
-			var nearest = Geometry2D.get_closest_point_to_segment(e.p,b.prev,b.p)
-			if nearest.distance_to(e.p) <= e.r + 3:
+			if e.get("id",-1) in b.hit_ids: continue
+			if Geometry2D.get_closest_point_to_segment(e.p,b.prev,b.p).distance_to(e.p)<=e.r+3:
 				e.hp -= b.damage
-				hit = true
+				e.hit = 0.12
 				sound("hit")
-				burst(b.p, CYAN, 3)
-				if e.hp <= 0:
-					kills += 1
-					sound("explosion")
-					earned += 1
-					pickups.append({"p":e.p,"value":2 if e.heavy else 1})
-					burst(e.p, GOLD if e.heavy else PURPLE, 15)
-					enemies.remove_at(j)
+				burst(b.p,CYAN,3)
+				b.hit_ids.append(e.get("id",-1))
+				if e.hp <= 0: kill_enemy(j)
+				if b.pierce > 0: b.pierce -= 1
+				else: hit = true
 				break
-		if hit or b.p.y < -40 or b.p.y > SIZE.y + 40 or b.p.x < -40 or b.p.x > SIZE.x + 40:
-			bullets.remove_at(i)
+		if hit or b.p.y < -50 or b.p.y>900 or b.p.x < -50 or b.p.x>530: bullets.remove_at(i)
 	for i in range(pickups.size()-1,-1,-1):
 		var item = pickups[i]
-		item.p += Vector2(0,70) * dt
-		if player.distance_to(item.p) < magnet:
-			item.p = item.p.move_toward(player, 420 * dt)
-		if player.distance_to(item.p) < 24:
+		item.p += Vector2(0,70)*dt
+		if player.distance_to(item.p)<magnet: item.p = item.p.move_toward(player,420*dt)
+		if player.distance_to(item.p)<24:
 			xp += item.value
 			sound("pickup")
 			pickups.remove_at(i)
-			burst(player, GOLD, 4)
-		elif item.p.y > SIZE.y + 30:
-			pickups.remove_at(i)
+			burst(player,GOLD,4)
+		elif item.p.y>SIZE.y+30: pickups.remove_at(i)
 	for i in range(particles.size()-1,-1,-1):
 		var p = particles[i]
-		p.p += p.v * dt
+		p.p += p.v*dt
 		p.life -= dt
-		if p.life <= 0:
-			particles.remove_at(i)
-	if xp >= threshold():
-		offer_perks()
+		if p.life <= 0: particles.remove_at(i)
+	for i in range(beams.size()-1,-1,-1):
+		beams[i].life -= dt
+		if beams[i].life<=0: beams.remove_at(i)
+	if xp >= threshold(): offer_perks()
 
 func text_at(s: String, p: Vector2, size: int, color: Color = Color.WHITE) -> void:
 	draw_string(font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)
@@ -419,8 +643,40 @@ func ship(pos: Vector2, radius: float, color: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([pos+Vector2(0,-radius),pos+Vector2(radius*0.8,radius),pos+Vector2(0,radius*0.5),pos+Vector2(-radius*0.8,radius)]),color)
 	draw_circle(pos,radius*0.22,Color.WHITE)
 
+func draw_enemy(e: Dictionary) -> void:
+	var kind: String = e.get("kind","scout")
+	var c: Color = ENEMY_COLORS[kind]
+	var id = "enemy_light"
+	if kind in ["heavy","carrier"]: id = "enemy_heavy"
+	if kind == "boss": id = "guardian"
+	var width = float(e.r)*2.65
+	var tint = Color.WHITE.lerp(c,0.45) if kind not in ["scout","boss"] else Color.WHITE
+	if float(e.get("hit",0.0))>0: tint = Color(1.7,1.7,1.7)
+	visuals.glow(self,e.p,float(e.r)*1.5,Color(c,0.25))
+	if not draw_sprite(id,e.p,width,tint): draw_circle(e.p,e.r,c)
+	match kind:
+		"gunner":
+			draw_circle(e.p+Vector2(0,e.r*0.65),5,GOLD)
+		"rammer":
+			draw_line(e.p,e.p-Vector2(0,25),Color(c,0.65),4,true)
+		"interceptor":
+			draw_line(e.p+Vector2(-18,0),e.p+Vector2(18,0),c,3,true)
+		"carrier":
+			draw_arc(e.p,e.r+6,0,TAU,28,c,2,true)
+		"sniper":
+			draw_circle(e.p,6,Color.WHITE)
+			if float(e.get("warning",0))>0:
+				var end: Vector2 = e.p+e.aim*1100
+				draw_line(e.p,end,Color(RED,0.35),5,true)
+				draw_line(e.p,end,Color(GOLD,0.8),1,true)
+		"boss":
+			draw_arc(e.p,e.r+9,0,TAU,48,Color(c,0.65),2,true)
+	if kind!="boss" and int(e.get("maxhp",1))>4 and e.hp<e.maxhp:
+		draw_rect(Rect2(e.p.x-e.r,e.p.y-e.r-7,e.r*2,3),Color("#291b35"))
+		draw_rect(Rect2(e.p.x-e.r,e.p.y-e.r-7,e.r*2*float(e.hp)/e.maxhp,3),c)
+
 func _draw() -> void:
-	visuals.background(self, player if state != "menu" else SIZE*0.5)
+	visuals.background(self, player if state != "menu" else SIZE*0.5, director.biome())
 	if state != "menu":
 		var jolt = Vector2(sin(world_time*85),cos(world_time*103))*shake if state == "run" else Vector2.ZERO
 		draw_set_transform(jolt)
@@ -435,17 +691,22 @@ func _draw() -> void:
 			draw_line(p.p,p.p-p.v*0.035,Color(p.c,opacity*0.6),2.0,true)
 			draw_circle(p.p,1.8,Color(p.c,opacity))
 		for e in enemies:
-			var enemy_id = "enemy_heavy" if e.heavy else "enemy_light"
-			if not draw_sprite(enemy_id, e.p, 62.0 if e.heavy else 34.0):
-				draw_circle(e.p,e.r+6,Color(RED,0.12))
-				draw_circle(e.p,e.r,Color("#6b244f"))
-				draw_arc(e.p,e.r,0,TAU,20,RED,2,true)
-				draw_circle(e.p,5,GOLD if e.heavy else RED)
+			draw_enemy(e)
 		for b in bullets:
-			var tail = b.p-b.v.normalized()*20
-			draw_line(b.p,tail,Color(CYAN,0.14),9,true)
-			draw_line(b.p,tail,CYAN,3,true)
-			draw_line(b.p,b.p-b.v.normalized()*10,Color("#e7fffb"),1.4,true)
+			var c = GOLD if b.kind == "missile" else CYAN
+			var tail = b.p-b.v.normalized()*24
+			draw_line(b.p,tail,Color(c,0.22),10,true)
+			draw_line(b.p,tail,c,4,true)
+			draw_line(b.p,b.p-b.v.normalized()*10,Color.WHITE,1.5,true)
+		for h in hostile:
+			visuals.glow(self,h.p,h.r*3.5,Color("#ff3458",0.65))
+			draw_circle(h.p,h.r+2,Color("#7e1b45"))
+			draw_circle(h.p,h.r,Color("#ff556c"))
+			draw_circle(h.p,h.r*0.42,Color("#fff2c5"))
+		for beam in beams:
+			draw_line(beam.a,beam.b,Color(beam.c,0.24),beam.width*3,true)
+			draw_line(beam.a,beam.b,beam.c,beam.width,true)
+			draw_line(beam.a,beam.b,Color.WHITE,1.5,true)
 		for i in range(drones):
 			var pos = drone_position(i)
 			draw_line(pos+Vector2(0,8),pos+Vector2(0,19),Color(CYAN,0.25),3)
@@ -453,15 +714,30 @@ func _draw() -> void:
 		visuals.glow(self,player+Vector2(0,17),30,Color(CYAN,0.32))
 		if invuln <= 0 or int(world_time*14)%2 == 0:
 			ship(player,20,CYAN)
+		if aegis > 0 and shield_charge <= 0:
+			draw_arc(player,34,0,TAU,40,Color(CYAN,0.8),2.5,true)
+		if repair > 0:
+			draw_sprite("replicator",player+Vector2(-39,24),29)
 		if invuln > 0:
 			draw_arc(player,29,0,TAU,36,Color(CYAN,0.48),2,true)
 		if flash > 0:
 			visuals.glow(self,player,80*(1-flash),Color(CYAN,flash*0.6))
 		visuals.overlay(self)
 		draw_set_transform(Vector2.ZERO)
+		visuals.damage_overlay(self,damage_flash,float(hp)/max_hp)
+		if banner_time>0:
+			draw_rect(Rect2(10,125,460,43),Color(0.02,0.04,0.10,0.9))
+			centered(banner,153,19,GOLD)
 		draw_rect(Rect2(0,0,SIZE.x,98),Color(0.02,0.05,0.09,0.94))
 		text_at("Ур. %d   Рой %d   %ds" % [level,drones,int(elapsed)],Vector2(16,32),21)
-		text_at("Корпус %d/%d   Уничтожено %d" % [hp,max_hp,kills],Vector2(16,60),17)
+		text_at("Корпус %d/%d   Уничтожено %d" % [hp,max_hp,kills],Vector2(16,57),17,RED if damage_flash>0 else Color.WHITE)
+		text_at("Сектор %d • %s" % [director.sector+1,preload("res://scripts/director.gd").NAMES[director.biome()]],Vector2(16,94),14,GOLD)
+		if director.boss_active:
+			for e in enemies:
+				if e.get("kind","")=="boss":
+					draw_rect(Rect2(20,103,440,9),Color("#35152f"))
+					draw_rect(Rect2(20,103,440*clampf(float(e.hp)/e.maxhp,0,1),9),RED)
+					break
 		draw_rect(Rect2(16,76,448,7),Color("#20374c"))
 		draw_rect(Rect2(16,76,448*clampf(float(xp)/threshold(),0,1),7),GOLD)
 		draw_rect(Rect2(418,14,52,55),Color("#223d55"))
@@ -477,7 +753,7 @@ func _draw() -> void:
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
 			centered("Перетаскивай ядро — огонь автоматический",435,17)
-			centered("0.1.1 • TEST FLIGHT",810,15,Color("#85a6b8"))
+			centered("0.2.0 • BEYOND",810,15,Color("#85a6b8"))
 			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
 			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
 		"over":

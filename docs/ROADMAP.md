@@ -42,3 +42,14 @@
 - Check signatures, APK alignment, ZIP CRC, manifest authorities, icon resource and music.
 - Provide APK and ZIP containing the identical APK as alternate transport.
 - Physical phone installation still requires verification.
+
+### 0.2.0 — Beyond
+- [x] Seven ordinary enemy behaviors and a guardian boss with three attack phases
+- [x] Directed waves, short lulls, escalating sectors, three rotating biomes
+- [x] Enemy bullets, aimed attacks, spread volleys, telegraphed sniper beams and enemy reinforcements
+- [x] Five new perks: homing missiles, chain lightning, piercing, rechargeable shield and repair drone
+- [x] Damage vignette, critical hull warning, impact pulses, vibration, boss and sector announcements
+- [x] Boss and victory music, nebula theme
+- [x] Combat regression with 240 seconds of simulated play
+- [ ] Distinct original sprite for every enemy archetype; current variants reuse existing sprites with different accents
+- [ ] Device performance, game balance and further artistic refinement
