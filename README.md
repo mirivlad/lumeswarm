@@ -30,3 +30,6 @@ Three rotating sectors with different procedural backgrounds and enemy combinati
 
 ### Desktop test builds
 Portable Linux x86_64 and Windows x86_64 ZIP archives include the executable and embedded game resources/music. Extract the archive before launching. Use left mouse drag or arrow keys, Space to start/retry, Escape to pause. Build with `tools/build_desktop.sh` using the matching Godot export templates. Linux startup was tested under Xvfb; Windows runtime testing is pending.
+
+### 0.2.1 — Balance and evolutions
+24 ranked perks with weighted blue/purple/red rarity (70/25/5 per draw when all tiers available). Cards explain current and next values and caps. Core, drone, missile and lightning scaling are independent. Offscreen enemies are protected until visible; XP and hull upgrades are less generous. Three boss archetypes (Prism, Matriarch, Obelisk) with distinct attack patterns and minimum attack opportunities in each of three phases. Boss visuals combine existing sprite assets with new formations; individually drawn boss art is still planned. Wave-phase labels removed.

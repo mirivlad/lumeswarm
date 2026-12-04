@@ -42,14 +42,13 @@ func tick(game, dt: float) -> void:
 			break
 	if phase != next_phase:
 		phase = next_phase
-		game.announce(PHASES[phase], 1.8)
 		spawn_in = 0.4
 	if phase == 5:
 		boss_active = true
 		game.enemies.clear()
 		game.hostile.clear()
 		game.spawn_kind("boss",Vector2(240,-75))
-		game.announce("ВНИМАНИЕ: ДРЕВНИЙ СТРАЖ",3.0)
+		game.announce("БОСС: "+game.BOSS_NAMES[biome()],2.0)
 		if not game.smoke:
 			game.music.play_track("boss")
 		return
@@ -78,7 +77,7 @@ func boss_defeated(game) -> void:
 	spawn_in = 0.7
 	game.hostile.clear()
 	game.enemies.clear()
-	game.hp = mini(game.max_hp,game.hp+2)
+	game.hp = mini(game.max_hp,game.hp+1)
 	game.announce("СЕКТОР %d • %s" % [sector+1,NAMES[biome()]],3.2)
 	game.visuals.pulse(game.player,Color("#ffe6a1"),330,1.15)
 	if not game.smoke:

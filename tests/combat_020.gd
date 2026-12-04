@@ -43,6 +43,7 @@ func verify() -> void:
 	assert(g.hp==4)
 	g.invuln = 0
 	g.aegis = 1
+	g.ranks["aegis"] = 1
 	g.shield_charge = 0
 	g.hurt_player()
 	assert(g.hp==4 and g.shield_charge>0)
@@ -54,7 +55,8 @@ func verify() -> void:
 	g.spawn_kind("heavy",g.player-Vector2(0,130))
 	var target = g.enemies[0]
 	var hp0 = target.hp
-	g.weapon_clock = 0
+	g.missile_clock = 0
+	g.lightning_clock = 0
 	g.repair_clock = 20
 	g.special_weapons(0.016)
 	assert(g.hp==5)

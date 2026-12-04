@@ -27,3 +27,10 @@ jobs:
           timeout 75 /tmp/godot --headless --path . --script tests/combat_020.gd 2>&1 | tee combat.log
           grep -q 'COMBAT PASS' combat.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' combat.log; then exit 1; fi
+      - name: Balance and perk regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/balance_021.gd 2>&1 | tee balance.log
+          grep -q 'BALANCE PASS' balance.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' balance.log; then exit 1; fi

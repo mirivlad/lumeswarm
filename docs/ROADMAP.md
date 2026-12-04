@@ -53,3 +53,11 @@
 - [x] Combat regression with 240 seconds of simulated play
 - [ ] Distinct original sprite for every enemy archetype; current variants reuse existing sprites with different accents
 - [ ] Device performance, game balance and further artistic refinement
+
+### 0.2.1 — Balance and evolutions
+- 24 perks, 70/25/5 weighted rarity, rank limits, prerequisite upgrades and exact before/after cards.
+- Separate weapon damage and clocks, slower XP progression, visible-target damage protection.
+- Three boss archetypes with distinct patterns (aimed volleys, radial rings and reinforcements, warned beams); 3 gated phases, at least 2 attacks each.
+- Remove internal phase announcements; retain boss and sector announcements.
+- Verify old combat tests, perk regression, distribution, visibility, all boss phases, card rendering.
+- Still needs real-player balance tuning and individually drawn boss art.
