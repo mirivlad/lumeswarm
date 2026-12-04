@@ -110,7 +110,7 @@
 - Regression for quota growth, combined mechanics, snapshot roundtrip, portal and perk restoration, corrupt primary fallback and separate-process persistence.
 - Early-game seeded combat regression unchanged. Late-game balance and real Android/Windows lifecycle testing still required.
 
-### 0.3.4 — Resonance (in preparation)
+### 0.3.4 — Resonance
 - [x] Independent uniformly random 120–180 second combat deadlines; stop new ordinary waves at boss entry, retain existing enemies.
 - [x] New bosses have 150% of the previous maximum hull; keep attack combinations and increasing wave sizes.
 - [x] Six distinct boss sound cues with four dedicated priority voices, using the existing SFX slider.
@@ -120,4 +120,4 @@
 - [x] Import six new user-supplied music tracks; verify all fourteen tracks and rotation with a large swarm.
 - [x] Custom 720×1280 boot splash replacing the Godot logo, composed from existing art.
 - [ ] Verify audio mix and native startup on actual hardware.
-- [ ] Publish platform packages.
+- Platform release packages: Android, Linux and Windows.
