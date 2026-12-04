@@ -571,6 +571,7 @@ func hurt_player(amount: int = 1) -> void:
 	sound("hurt")
 	visuals.pulse(player,RED,112,0.65)
 	burst(player,RED,30)
+	visuals.impact.add("impact",player,65,Color("#ff6268"),0.75)
 	if OS.has_feature("android") and not smoke:
 		Input.vibrate_handheld(65)
 	if hp == 0: finish_run()
@@ -610,7 +611,9 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 		e.warning-=dt
 		if e.warning<=0:
 			var end: Vector2=e.beam_origin+e.aim*1100
-			beams.append({"a":e.beam_origin,"b":end,"life":0.28,"c":GOLD,"width":11.0})
+			beams.append({"a":e.beam_origin,"b":end,"life":0.54,"duration":0.54,"c":GOLD,"width":11.0,"kind":"laser"})
+			shake=maxf(shake,10.0)
+			sound("boss_impact")
 			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21: hurt_player(2)
 			e.attacks+=1
 			e.pattern+=1
@@ -674,7 +677,7 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 			e.warning -= dt
 			if e.warning <= 0:
 				var end: Vector2 = e.p+e.aim*1100
-				beams.append({"a":e.p,"b":end,"life":0.23,"c":RED,"width":7.0})
+				beams.append({"a":e.p,"b":end,"life":0.40,"duration":0.40,"c":RED,"width":7.0,"kind":"laser"})
 				if Geometry2D.get_closest_point_to_segment(player,e.p,end).distance_to(player) < 17:
 					hurt_player(2)
 				e.fire = 2.85
@@ -710,12 +713,14 @@ func kill_enemy(index: int) -> void:
 	if kind == "boss":
 		xp += value
 		burst(e.p,GOLD,85)
+		visuals.impact.add("explosion",e.p,150,GOLD,1.2)
 		visuals.pulse(e.p,GOLD,300,1.2)
 		director.boss_defeated(self,e)
 	else:
 		director.record_kill()
 		pickups.append({"p":e.p,"value":value})
 		burst(e.p,ENEMY_COLORS[kind],24 if e.heavy else 15)
+		visuals.impact.add("explosion",e.p,60 if e.heavy else 35,Color("#ffb06a"),0.72 if e.heavy else 0.55)
 
 func nearest_enemy(pos: Vector2) -> Dictionary:
 	var best_: Dictionary = {}
@@ -759,7 +764,9 @@ func special_weapons(dt: float) -> void:
 					chosen = j
 			if chosen < 0: break
 			var e = enemies[chosen]
-			beams.append({"a":origin,"b":e.p,"life":0.23,"c":PURPLE,"width":3.0})
+			beams.append({"a":origin,"b":e.p,"life":0.62,"duration":0.62,"c":Color("#a3aaff"),"width":3.0,"kind":"electric","seed":float(e.get("id",0))})
+			visuals.impact.add("impact",e.p,25,Color("#a9c5ff"),0.42)
+			if i==0: sound("electric")
 			origin = e.p
 			visited.append(e)
 			damage_enemy(e,3+lightning*2)
@@ -857,6 +864,7 @@ func transition_step(dt: float,t: float) -> void:
 			burst(pos,Color("#ffb06a"),27)
 			burst(pos,Color("#fff2c0"),12)
 			visuals.pulse(pos,GOLD,95,0.5)
+			visuals.impact.add("explosion",pos,85,Color("#ff9a54"),0.9)
 			smoke_clouds.append({"p":pos,"life":1.9,"r":rng.randf_range(18,36)})
 			shake=16
 			sound("explosion")
@@ -1200,15 +1208,20 @@ func _draw() -> void:
 			draw_line(b.p,tail,Color(c,0.22),10,true)
 			draw_line(b.p,tail,c,4,true)
 			draw_line(b.p,b.p-b.v.normalized()*10,Color.WHITE,1.5,true)
+		visuals.overlay(self)
 		for h in hostile:
 			visuals.glow(self,h.p,h.r*3.5,Color("#ff3458",0.65))
 			draw_circle(h.p,h.r+2,Color("#7e1b45"))
 			draw_circle(h.p,h.r,Color("#ff556c"))
 			draw_circle(h.p,h.r*0.42,Color("#fff2c5"))
 		for beam in beams:
-			draw_line(beam.a,beam.b,Color(beam.c,0.24),beam.width*3,true)
-			draw_line(beam.a,beam.b,beam.c,beam.width,true)
-			draw_line(beam.a,beam.b,Color.WHITE,1.5,true)
+			var duration: float=beam.get("duration",0.28)
+			var age=maxf(0,duration-beam.life)
+			var opacity=clampf(beam.life/duration,0,1)
+			if beam.get("kind","laser")=="electric":
+				visuals.impact.electric(self,beam.a,beam.b,beam.c,age,beam.get("seed",0.0),opacity,beam.width)
+			else:
+				visuals.impact.laser(self,beam.a,beam.b,beam.c,beam.width,age,opacity)
 		var ship_scale=1.0
 		if director.transition>0:
 			var t=director.TRANSITION_DURATION-director.transition
@@ -1219,7 +1232,7 @@ func _draw() -> void:
 			draw_line(pos+Vector2(0,8)*ship_scale,pos+Vector2(0,19)*ship_scale,Color(CYAN,0.25*ship_scale),3)
 			if director.transition>0: draw_sprite("combat_drone",pos,25*ship_scale,Color(1,1,1,ship_scale))
 			else: ship(pos,7,PURPLE if i%3==0 else CYAN)
-		visuals.glow(self,player+Vector2(0,17)*ship_scale,maxf(0.1,30*ship_scale),Color(CYAN,0.32*ship_scale))
+		visuals.engine(self,player,ship_scale)
 		if director.transition>0: draw_sprite("player",player,56*ship_scale,Color(1,1,1,ship_scale))
 		elif invuln <= 0 or int(world_time*14)%2 == 0:
 			ship(player,20,CYAN)
@@ -1233,7 +1246,6 @@ func _draw() -> void:
 			draw_arc(player,29,0,TAU,36,Color(CYAN,0.48),2,true)
 		if flash > 0:
 			visuals.glow(self,player,80*(1-flash),Color(CYAN,flash*0.6))
-		visuals.overlay(self)
 		draw_set_transform(Vector2.ZERO)
 		visuals.damage_overlay(self,damage_flash,float(hp)/max_hp)
 		if director.transition>0:
@@ -1274,7 +1286,7 @@ func _draw() -> void:
 			menu_button(MENU_START,"СТАРТ",0)
 			menu_button(MENU_OPTIONS,"ОПЦИИ",1)
 			menu_button(MENU_EXIT,"ВЫХОД",2)
-			centered("0.3.1 • ODYSSEY",810,15,Color("#85a6b8"))
+			centered("0.3.2 • IMPACT",810,15,Color("#85a6b8"))
 		"options":
 			draw_options()
 		"over":

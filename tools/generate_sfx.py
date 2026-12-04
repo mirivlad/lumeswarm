@@ -49,3 +49,6 @@ render("pickup",0.13,lambda t,r: chime(t,[587.33,880]),4)
 render("level_up",0.42,lambda t,r: chime(t,[293.66,349.23,440,587.33,880]),5)
 render("hurt",0.23,lambda t,r: math.exp(-t*14)*(sweep(t,190,65,0.23)+0.25*tone(77,t)),6)
 render("confirm",0.15,lambda t,r: chime(t,[440,587.33]),7)
+# Deep impact and electrical crackle, original synthesized effects.
+render("boss_impact",0.65,lambda t,r: math.exp(-t*7)*(0.72*sweep(t,145,35,0.65)+0.23*r.uniform(-1,1))+0.18*math.exp(-t*30)*tone(170,t),8)
+render("electric",0.37,lambda t,r: math.exp(-t*10)*(0.47*r.uniform(-1,1)*(0.65+0.35*tone(47,t))+0.34*sweep(t,720,185,0.37)+0.13*tone(1510,t)),9)

@@ -3,6 +3,8 @@ extends Node
 
 const MAX_VOICES = 12
 const DEFINITIONS = {
+	"boss_impact": [preload("res://assets/sfx/boss_impact.wav"), -9.0, 0.25],
+	"electric": [preload("res://assets/sfx/electric.wav"), -13.0, 0.14],
 	"shot": [preload("res://assets/sfx/shot.wav"), -22.0, 0.13],
 	"hit": [preload("res://assets/sfx/hit.wav"), -18.0, 0.065],
 	"explosion": [preload("res://assets/sfx/explosion.wav"), -13.0, 0.09],

@@ -64,3 +64,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/menu_031.gd -- "${args[@]}" 2>&1 | tee menu.log
           grep -q 'MENU PASS' menu.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' menu.log; then exit 1; fi
+      - name: Impact effects regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/impact_032.gd 2>&1 | tee impact.log
+          grep -q 'IMPACT PASS' impact.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' impact.log; then exit 1; fi

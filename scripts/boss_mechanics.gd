@@ -12,7 +12,7 @@ func mode(e: Dictionary) -> String:
 
 func add(kind: String, p: Vector2, width: float, delay: float, duration: float, extra: Dictionary={}) -> void:
 	if hazards.size()>=LIMIT: return
-	var h={"kind":kind,"p":p,"r":width,"delay":delay,"life":duration,"hit":false}
+	var h={"kind":kind,"p":p,"r":width,"delay":delay,"life":duration,"hit":false,"activated":false}
 	h.merge(extra,true)
 	hazards.append(h)
 
@@ -76,6 +76,7 @@ func attack(g,e: Dictionary) -> void:
 	e.pattern+=1
 	e.fire=2.35-stage*0.18
 	g.visuals.pulse(e.p,BIOMES.COLORS[e.variant],55,0.35)
+	g.visuals.impact.add("charge",e.p,70,BIOMES.COLORS[e.variant],0.45)
 
 func advance(g,dt: float) -> void:
 	for i in range(hazards.size()-1,-1,-1):
@@ -83,6 +84,12 @@ func advance(g,dt: float) -> void:
 		var active_dt=maxf(0,dt-maxf(0,h.delay))
 		h.delay-=dt
 		if h.delay>0: continue
+		if not h.activated:
+			h.activated=true
+			var c=Color("#b28aff") if h.kind=="gravity" else Color("#ff8050") if h.kind=="mine" or h.kind=="dash" else Color("#ff5eae")
+			g.visuals.impact.add(h.kind,h.p,h.r,c,maxf(0.85,h.life+0.35))
+			g.shake=maxf(g.shake,8.0 if h.kind=="gravity" else 12.0)
+			g.sound("boss_impact")
 		h.life-=active_dt
 		if h.life<=0:
 			hazards.remove_at(i)
@@ -108,7 +115,7 @@ func draw(canvas: Node2D) -> void:
 	for h in hazards:
 		var active=h.delay<=0
 		var c=Color("#ff5e7d") if active else Color("#ffcf76")
-		var alpha=0.34 if active else 0.15
+		var alpha=0.07 if active else 0.15
 		match h.kind:
 			"mine","gravity":
 				if h.kind=="gravity": c=Color("#d09dff")
@@ -125,4 +132,3 @@ func draw(canvas: Node2D) -> void:
 				var rect=Rect2(h.p.x-h.r,h.p.y,h.r*2,854-h.p.y)
 				canvas.draw_rect(rect,Color(c,alpha))
 				canvas.draw_rect(rect,Color(c,0.85),false,2)
-				if active: canvas.draw_line(Vector2(h.p.x,h.p.y),Vector2(h.p.x,854),Color(c,0.8),5,true)

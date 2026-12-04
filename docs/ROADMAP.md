@@ -91,3 +91,13 @@
 - [x] Menu interaction and rendering tests.
 - [x] Import all 20 individual boss PNG assets and verify actual in-game rendering.
 - [ ] Manual Windows and Android playtesting.
+
+### 0.3.2 — Impact
+- [x] Separate hazard warning, activation and residual effects for mines, gravity, walls, dive lanes and sweep lasers.
+- [x] Layered animated lightning with branches, endpoint flashes, and 0.62-second visual lifetime; unchanged damage and targeting.
+- [x] Enhanced lasers, enemy destruction and hull impact effects, smoke, sparks and shock fronts.
+- [x] Faster parallax, longer star streaks, larger near-field silhouettes and longer animated engine exhaust.
+- [x] Original synthesized heavy impact and electric crackle SFX using existing volume controls.
+- [x] Bound cosmetic effect count (36), independent of gameplay RNG; preserve collision geometry, attack damage, timing and progression.
+- [x] Regression checks and 17 rendered test frames; early seeded combat results identical to 0.3.1.
+- [ ] Real-device performance and subjective effect readability; no full 20-sector manual playthrough.
