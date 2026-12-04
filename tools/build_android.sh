@@ -8,6 +8,7 @@ BT="${ANDROID_BUILD_TOOLS:-$SDK/build-tools/35.0.1}"
 TEMPLATE="${GODOT_ANDROID_TEMPLATE:-$HOME/.local/share/godot/export_templates/4.7.2.stable/android_release.apk}"
 VERSION=$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)
 test -n "$VERSION"
+sha256sum --check assets/sprites/bosses.sha256
 mkdir -p build
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

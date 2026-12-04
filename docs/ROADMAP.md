@@ -84,3 +84,9 @@
 - Tested all 60 boss phases, actual hazard effects, quota progression, all biome transitions and wrap, graphical scenes.
 - Five seeded 100-second simulations with ordinary health defeated the first boss. A complete unassisted 20-sector playthrough remains untested.
 - Individual hand-authored boss sprites, unique music per biome, artifacts and meta-progression remain future work.
+
+### 0.3.1 (in preparation)
+- [x] Main menu, pause options, independent music and SFX sliders, persistent settings.
+- [x] Boss texture lookup by biome ID and destruction scene integration.
+- [x] Menu interaction and rendering tests.
+- [ ] Transfer and import the 20 individual boss PNG assets, verify actual in-game rendering and publish all platform exports.

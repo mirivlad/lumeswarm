@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 GODOT="${GODOT:-$HOME/.cache/lumeswarm-tools/Godot_v4.7.2-stable_linux.x86_64}"
 VERSION=$(sed -n 's/^config\/version="\([^"]*\)"/\1/p' project.godot)
 test -n "$VERSION"
+sha256sum --check assets/sprites/bosses.sha256
 mkdir -p build/linux build/windows
 "$GODOT" --headless --path . --editor --import
 "$GODOT" --headless --path . --export-release Linux "$PWD/build/linux/Lumeswarm"

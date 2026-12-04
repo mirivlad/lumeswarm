@@ -140,6 +140,24 @@ const SPRITE_PATHS = {
 	"guardian": "guardian",
 }
 var sprites: Dictionary = {}
+var boss_sprites: Dictionary = {}
+var audio_settings = preload("res://scripts/audio_settings.gd").new()
+var options_return = "menu"
+var slider_drag = ""
+var slider_touch = -1
+var menu_focus = 0
+const MENU_START = Rect2(48,480,384,64)
+const MENU_OPTIONS = Rect2(48,562,384,64)
+const MENU_EXIT = Rect2(48,644,384,64)
+const OPTIONS_BACK = Rect2(48,635,384,64)
+const PAUSE_RESUME = Rect2(48,398,384,64)
+const PAUSE_OPTIONS = Rect2(48,480,384,64)
+const RESULT_RETRY = Rect2(48,560,384,76)
+const RESULT_MENU = Rect2(48,650,384,64)
+const SLIDER_X = 64.0
+const SLIDER_WIDTH = 352.0
+const MUSIC_Y = 360.0
+const SFX_Y = 478.0
 var smoke = false
 var audio = preload("res://scripts/audio.gd").new()
 var music = preload("res://scripts/music.gd").new()
@@ -150,6 +168,7 @@ func _ready() -> void:
 	add_child(audio)
 	add_child(music)
 	load_profile()
+	audio_settings.load_settings()
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	if smoke:
 		run_smoke()
@@ -237,6 +256,7 @@ func finish_run() -> void:
 	if state != "run":
 		return
 	state = "over"
+	menu_focus=0
 	bank += earned
 	best = maxi(best, int(elapsed))
 	if not smoke:
@@ -292,7 +312,114 @@ func apply_perk(id: String) -> void:
 	state = "run"
 	if xp >= threshold(): offer_perks()
 
+func save_audio_settings() -> void:
+	if smoke: return
+	var err=audio_settings.save_settings()
+	if err!=OK: push_warning("Audio settings save failed: %s"%err)
+
+func show_options() -> void:
+	options_return=state
+	state="options"
+	slider_drag=""
+	slider_touch=-1
+	menu_focus=0
+	sound("confirm")
+
+func close_options() -> void:
+	save_audio_settings()
+	slider_drag=""
+	slider_touch=-1
+	state=options_return
+	menu_focus=0
+	sound("confirm")
+
+func return_to_menu() -> void:
+	state="menu"
+	menu_focus=0
+	music.set_run_paused(false)
+	if not smoke: music.play_track("menu")
+
+func request_exit() -> void:
+	save_audio_settings()
+	if not smoke: get_tree().quit()
+
+func set_slider_at(id: String,x: float) -> void:
+	audio_settings.set_percent(id,roundi(clampf((x-SLIDER_X)/SLIDER_WIDTH,0,1)*100))
+
+func begin_slider(p: Vector2,index: int) -> bool:
+	for id in ["music","sfx"]:
+		var y=MUSIC_Y if id=="music" else SFX_Y
+		if Rect2(44,y-30,392,60).has_point(p):
+			slider_drag=id
+			slider_touch=index
+			menu_focus=0 if id=="music" else 1
+			set_slider_at(id,p.x)
+			return true
+	return false
+
+func end_slider() -> void:
+	var id=slider_drag
+	slider_drag=""
+	slider_touch=-1
+	save_audio_settings()
+	if id=="sfx": sound("confirm")
+
+func menu_action() -> void:
+	match state:
+		"menu":
+			match menu_focus:
+				0: start_run()
+				1: show_options()
+				2: request_exit()
+		"options":
+			if menu_focus==2: close_options()
+		"paused":
+			if menu_focus==0: toggle_pause()
+			else: show_options()
+		"over":
+			if menu_focus==0: start_run()
+			else: return_to_menu()
+
 func _input(event: InputEvent) -> void:
+	if state=="options":
+		if event is InputEventScreenTouch:
+			if event.pressed and slider_touch==-1:
+				if begin_slider(event.position,event.index): return
+				handle_tap(event.position)
+			elif not event.pressed and event.index==slider_touch and slider_drag!="":
+				end_slider()
+			return
+		if event is InputEventScreenDrag:
+			if slider_drag!="" and event.index==slider_touch: set_slider_at(slider_drag,event.position.x)
+			return
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if not begin_slider(event.position,-2): handle_tap(event.position)
+			elif slider_touch==-2 and slider_drag!="": end_slider()
+			return
+		if event is InputEventMouseMotion:
+			if slider_touch==-2 and slider_drag!="": set_slider_at(slider_drag,event.position.x)
+			return
+	if event is InputEventKey and event.pressed and state in ["menu","options","paused","over"]:
+		if event.keycode==KEY_ESCAPE:
+			if state=="options": close_options()
+			elif state=="paused": toggle_pause()
+			elif state=="over": return_to_menu()
+			return
+		if event.keycode in [KEY_UP,KEY_DOWN]:
+			var count=3 if state in ["menu","options"] else 2
+			menu_focus=posmod(menu_focus+(1 if event.keycode==KEY_DOWN else -1),count)
+			return
+		if state=="options" and menu_focus<2 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			var id="music" if menu_focus==0 else "sfx"
+			audio_settings.set_percent(id,int(audio_settings.values[id])+(5 if event.keycode==KEY_RIGHT else -5))
+			save_audio_settings()
+			if id=="sfx" and not event.echo: sound("confirm")
+			return
+		if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and not event.echo:
+			menu_action()
+			return
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			toggle_pause()
@@ -330,6 +457,7 @@ func clamp_position(p: Vector2) -> Vector2:
 func toggle_pause() -> void:
 	if state == "run":
 		state = "paused"
+		menu_focus=0
 		music.set_run_paused(true)
 		touch_id = -1
 		mouse_held = false
@@ -339,18 +467,34 @@ func toggle_pause() -> void:
 		music.set_run_paused(false)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED and state == "run":
-		toggle_pause()
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		if state=="options": save_audio_settings()
+		if state=="run": toggle_pause()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_audio_settings()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if state=="options": close_options()
+		elif state in ["run","paused"]: toggle_pause()
+		elif state=="over": return_to_menu()
+		elif state=="menu": request_exit()
 
 func handle_tap(p: Vector2) -> bool:
 	match state:
-		"menu", "over":
-			if Rect2(48, 560, 384, 76).has_point(p):
-				start_run()
+		"menu":
+			if MENU_START.has_point(p): start_run()
+			elif MENU_OPTIONS.has_point(p): show_options()
+			elif MENU_EXIT.has_point(p): request_exit()
+			return true
+		"options":
+			if OPTIONS_BACK.has_point(p): close_options()
+			return true
+		"over":
+			if RESULT_RETRY.has_point(p): start_run()
+			elif RESULT_MENU.has_point(p): return_to_menu()
 			return true
 		"paused":
-			if Rect2(48, 440, 384, 76).has_point(p):
-				toggle_pause()
+			if PAUSE_RESUME.has_point(p): toggle_pause()
+			elif PAUSE_OPTIONS.has_point(p): show_options()
 			return true
 		"perk":
 			for i in range(choices.size()):
@@ -863,6 +1007,22 @@ func load_sprites() -> void:
 			var texture = ResourceLoader.load(path) as Texture2D
 			if texture != null:
 				sprites[id] = texture
+	# Match art by the stable biome ID rather than relying on alphabetical order.
+	for id in BIOMES.IDS:
+		var path="res://assets/sprites/bosses/%s.png"%id
+		if ResourceLoader.exists(path):
+			var texture=ResourceLoader.load(path) as Texture2D
+			if texture!=null: boss_sprites[id]=texture
+
+func boss_texture(variant: int) -> Texture2D:
+	return boss_sprites.get(BIOMES.IDS[variant])
+
+func draw_boss_art(variant: int,pos: Vector2,width: float,tint: Color=Color.WHITE) -> bool:
+	var texture=boss_texture(variant)
+	if texture==null: return false
+	var extent=Vector2(width,width*float(texture.get_height())/maxf(1,texture.get_width()))
+	draw_texture_rect(texture,Rect2(pos-extent*0.5,extent),false,tint)
+	return true
 
 func draw_sprite(id: String, pos: Vector2, width: float, tint: Color = Color.WHITE) -> bool:
 	if not sprites.has(id):
@@ -895,7 +1055,11 @@ func draw_enemy(e: Dictionary) -> void:
 	var tint = Color.WHITE.lerp(c,0.65) if kind!="scout" or trait_!="" else Color.WHITE
 	if float(e.get("hit",0.0))>0: tint = Color(1.7,1.7,1.7)
 	visuals.glow(self,e.p,float(e.r)*1.5,Color(c,0.25))
-	if not draw_sprite(id,e.p,width,tint): draw_circle(e.p,e.r,c)
+	var individual = false
+	if kind=="boss":
+		var boss_tint=Color(1.7,1.7,1.7) if float(e.get("hit",0))>0 else Color.WHITE
+		individual=draw_boss_art(e.variant,e.p,width,boss_tint)
+	if not individual and not draw_sprite(id,e.p,width,tint): draw_circle(e.p,e.r,c)
 	if int(e.get("barrier",0))>0: draw_arc(e.p,e.r+6,0,TAU,32,c,2.5,true)
 	if trait_=="swift": draw_line(e.p,e.p-Vector2(0,30),c,3,true)
 	if trait_=="burst": draw_circle(e.p+Vector2(-9,6),4,c); draw_circle(e.p+Vector2(9,6),4,c)
@@ -915,32 +1079,33 @@ func draw_enemy(e: Dictionary) -> void:
 				draw_line(e.p,end,Color(RED,0.35),5,true)
 				draw_line(e.p,end,Color(GOLD,0.8),1,true)
 		"boss":
-			if e.variant==1:
-				for i in range(6):
-					var pos: Vector2 = e.p+Vector2.from_angle(i*TAU/6+world_time*0.3)*72
-					draw_sprite("enemy_light",pos,43,Color("#98ffc6"))
-			elif e.variant==2:
-				for side in [-1,1]:
-					var pos: Vector2 = e.p+Vector2(side*67,0)
-					draw_sprite("enemy_heavy",pos,81,Color("#ffcb77"))
-					draw_line(e.p,pos,Color(c,0.65),4,true)
-			if e.variant==3:
-				for side in [-1,1]:
-					draw_sprite("enemy_light",e.p+Vector2(side*75,12),90,Color("#a1eaff"))
-				draw_arc(e.p,90,PI,TAU,48,Color(c,0.7),5,true)
-			elif e.variant==4:
-				for i in range(4):
-					var pos: Vector2=e.p+Vector2.from_angle(world_time*0.7+i*TAU/4)*83
-					draw_sprite("guardian",pos,44,Color("#e995ff"))
-				draw_circle(e.p,21,Color("#18082c"))
-			if e.variant>=5:
-				var count=3+e.variant%5
-				for i in range(count):
-					var angle=TAU*i/count+world_time*(0.12+float(e.variant%3)*0.1)
-					var pos: Vector2=e.p+Vector2.from_angle(angle)*(75+float(e.variant%4)*5)
-					draw_line(e.p,pos,Color(c,0.35),3,true)
-					draw_sprite(["enemy_light","replicator","enemy_heavy"][e.variant%3],pos,32+float(e.variant%4)*7,Color.WHITE.lerp(c,0.65))
-				if e.variant%2==0: draw_arc(e.p,101,world_time,world_time+PI*1.5,48,Color(c,0.7),4,true)
+			if not individual:
+				if e.variant==1:
+					for i in range(6):
+						var pos: Vector2 = e.p+Vector2.from_angle(i*TAU/6+world_time*0.3)*72
+						draw_sprite("enemy_light",pos,43,Color("#98ffc6"))
+				elif e.variant==2:
+					for side in [-1,1]:
+						var pos: Vector2 = e.p+Vector2(side*67,0)
+						draw_sprite("enemy_heavy",pos,81,Color("#ffcb77"))
+						draw_line(e.p,pos,Color(c,0.65),4,true)
+				if e.variant==3:
+					for side in [-1,1]:
+						draw_sprite("enemy_light",e.p+Vector2(side*75,12),90,Color("#a1eaff"))
+					draw_arc(e.p,90,PI,TAU,48,Color(c,0.7),5,true)
+				elif e.variant==4:
+					for i in range(4):
+						var pos: Vector2=e.p+Vector2.from_angle(world_time*0.7+i*TAU/4)*83
+						draw_sprite("guardian",pos,44,Color("#e995ff"))
+					draw_circle(e.p,21,Color("#18082c"))
+				if e.variant>=5:
+					var count=3+e.variant%5
+					for i in range(count):
+						var angle=TAU*i/count+world_time*(0.12+float(e.variant%3)*0.1)
+						var pos: Vector2=e.p+Vector2.from_angle(angle)*(75+float(e.variant%4)*5)
+						draw_line(e.p,pos,Color(c,0.35),3,true)
+						draw_sprite(["enemy_light","replicator","enemy_heavy"][e.variant%3],pos,32+float(e.variant%4)*7,Color.WHITE.lerp(c,0.65))
+					if e.variant%2==0: draw_arc(e.p,101,world_time,world_time+PI*1.5,48,Color(c,0.7),4,true)
 			if e.guard>0: draw_arc(e.p,e.r+24,0,TAU,48,Color("#9beeff"),5,true)
 			draw_arc(e.p,e.r+9,0,TAU,48,Color(c,0.65),2,true)
 			var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][e.stage]))
@@ -956,7 +1121,8 @@ func draw_transition() -> void:
 	var t=director.TRANSITION_DURATION-director.transition
 	if t<2.1 and not wreck.is_empty():
 		var fade_=1.0-clampf((t-0.65)/1.45,0,1)
-		draw_sprite(["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][director.death_variant%5],director.death_pos,175,Color(0.8,0.45,0.3,fade_))
+		if not draw_boss_art(director.death_variant,director.death_pos,175,Color(0.8,0.45,0.3,fade_)):
+			draw_sprite(["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][director.death_variant%5],director.death_pos,175,Color(0.8,0.45,0.3,fade_))
 	for cloud in smoke_clouds:
 		visuals.glow(self,cloud.p,cloud.r,Color(0.38,0.39,0.46,clampf(cloud.life/1.9,0,1)*0.8))
 	if t>=1.8:
@@ -974,9 +1140,43 @@ func draw_transition() -> void:
 				var p=PORTAL_POS+Vector2.from_angle(a)*r*(0.92+0.15*sin(a*3))
 				draw_circle(p,2.3,Color("#e5f7ff"))
 
+func menu_button(rect: Rect2,label: String,index: int) -> void:
+	var active=menu_focus==index
+	var bg=Color("#1c475e") if active else Color("#112a3e")
+	var edge=CYAN if active else Color("#406d88")
+	draw_rect(rect,bg)
+	draw_rect(rect,edge,false,2.0 if active else 1.0)
+	draw_line(rect.position,rect.position+Vector2(34,0),CYAN,3)
+	centered(label,rect.position.y+rect.size.y/2+8,24,CYAN if active else Color("#d4e7f2"))
+
+func draw_volume(id: String,label: String,y: float,index: int) -> void:
+	var percent=int(audio_settings.values[id])
+	var color=CYAN if menu_focus==index else Color("#8ab6ca")
+	text_at(label,Vector2(SLIDER_X,y-36),22,Color.WHITE)
+	var value="%d%%"%percent
+	var value_w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	text_at(value,Vector2(SLIDER_X+SLIDER_WIDTH-value_w,y-36),20,color)
+	draw_rect(Rect2(SLIDER_X,y-5,SLIDER_WIDTH,10),Color("#213749"))
+	draw_rect(Rect2(SLIDER_X,y-5,SLIDER_WIDTH*percent/100.0,10),color)
+	var point=Vector2(SLIDER_X+SLIDER_WIDTH*percent/100.0,y)
+	visuals.glow(self,point,28,Color(color,0.5))
+	draw_circle(point,13,Color("#153248"))
+	draw_arc(point,13,0,TAU,32,color,2.5,true)
+	draw_circle(point,6,Color.WHITE)
+
+func draw_options() -> void:
+	draw_rect(Rect2(24,192,432,546),Color(0.025,0.055,0.10,0.96))
+	draw_rect(Rect2(24,192,432,546),Color("#36576f"),false,1.0)
+	centered("ОПЦИИ",266,38,CYAN)
+	draw_volume("music","Музыка",MUSIC_Y,0)
+	draw_volume("sfx","Звуковые эффекты",SFX_Y,1)
+	centered("Настройки сохраняются автоматически",562,16,Color("#a3bbcc"))
+	menu_button(OPTIONS_BACK,"НАЗАД",2)
+
 func _draw() -> void:
-	visuals.background(self, player if state != "menu" else SIZE*0.5, director.biome())
-	if state != "menu":
+	var home=state=="menu" or (state=="options" and options_return=="menu")
+	visuals.background(self, SIZE*0.5 if home else player, 0 if home else director.biome())
+	if not home:
 		var jolt = Vector2(sin(world_time*85),cos(world_time*103))*shake if state == "run" else Vector2.ZERO
 		draw_set_transform(jolt)
 		visuals.underlay(self)
@@ -1062,26 +1262,31 @@ func _draw() -> void:
 		text_at("II",Vector2(436,49),24)
 	if state == "run":
 		return
-	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.015,0.03,0.07,0.43 if state == "menu" else 0.83))
+	draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.015,0.03,0.07,0.43 if home else 0.83))
 	match state:
 		"menu":
-			visuals.glow(self,Vector2(240,136),105,Color(CYAN,0.22))
-			draw_sprite("player", Vector2(240, 136+sin(world_time*1.5)*5), 170.0)
-			centered("СВЕТОРОЙ",260,48,CYAN)
-			centered("L U M E S W A R M",298,19,PURPLE)
-			centered("Из искры рождается рой",375,24)
-			centered("Перетаскивай ядро — огонь автоматический",435,17)
-			centered("0.3.0 • ODYSSEY",810,15,Color("#85a6b8"))
-			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
-			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
+			visuals.glow(self,Vector2(240,130),118,Color(CYAN,0.25))
+			draw_sprite("player",Vector2(240,130+sin(world_time*1.5)*5),178)
+			centered("СВЕТОРОЙ",255,48,CYAN)
+			centered("L U M E S W A R M",292,19,PURPLE)
+			centered("Из искры рождается рой",357,23)
+			centered("Рекорд: %d с   Кристаллы: %d"%[best,bank],422,18,GOLD)
+			menu_button(MENU_START,"СТАРТ",0)
+			menu_button(MENU_OPTIONS,"ОПЦИИ",1)
+			menu_button(MENU_EXIT,"ВЫХОД",2)
+			centered("0.3.1 • ODYSSEY",810,15,Color("#85a6b8"))
+		"options":
+			draw_options()
 		"over":
 			centered("СИГНАЛ ПОТЕРЯН",300,35,RED)
 			centered("Время: %d с   Уровень: %d" % [int(elapsed),level],380,23)
 			centered("Уничтожено: %d   Кристаллы: +%d" % [kills,earned],425,22,GOLD)
-			button_box(Rect2(48,560,384,76),"ЕЩЁ РАЗ")
+			menu_button(RESULT_RETRY,"ЕЩЁ РАЗ",0)
+			menu_button(RESULT_MENU,"ГЛАВНОЕ МЕНЮ",1)
 		"paused":
-			centered("ПАУЗА",350,42,CYAN)
-			button_box(Rect2(48,440,384,76),"ПРОДОЛЖИТЬ")
+			centered("ПАУЗА",330,42,CYAN)
+			menu_button(PAUSE_RESUME,"ПРОДОЛЖИТЬ",0)
+			menu_button(PAUSE_OPTIONS,"ОПЦИИ",1)
 		"perk":
 			centered("ЭВОЛЮЦИЯ",196,38,GOLD)
 			centered("Выбери усиление • уровень %d" % (level+1),231,20)
