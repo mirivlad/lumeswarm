@@ -71,3 +71,21 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/impact_032.gd 2>&1 | tee impact.log
           grep -q 'IMPACT PASS' impact.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' impact.log; then exit 1; fi
+      - name: Endurance progression and save regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/endurance_033.gd 2>&1 | tee endurance.log
+          grep -q 'ENDURANCE PASS' endurance.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' endurance.log; then exit 1; fi
+      - name: Save and resume across separate processes
+        shell: bash
+        run: |
+          set -o pipefail
+          export XDG_DATA_HOME="$(mktemp -d)" LUMESWARM_SAVE_TEST=1
+          trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+          for action in write read; do
+            timeout 45 /tmp/godot --headless --path . --script tests/save_lifecycle_033.gd -- --"$action" 2>&1 | tee "save-$action.log"
+            grep -q 'LIFECYCLE .* PASS' "save-$action.log"
+            if grep -Eq 'SCRIPT ERROR|ERROR:' "save-$action.log"; then exit 1; fi
+          done

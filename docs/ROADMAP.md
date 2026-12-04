@@ -101,3 +101,11 @@
 - [x] Bound cosmetic effect count (36), independent of gameplay RNG; preserve collision geometry, attack damage, timing and progression.
 - [x] Regression checks and 17 rendered test frames; early seeded combat results identical to 0.3.1.
 - [ ] Real-device performance and subjective effect readability; no full 20-sector manual playthrough.
+
+### 0.3.3 — Endurance
+- Uncapped growing boss kill quota with late variation.
+- Increasing ordinary formation sizes and bounded simultaneous enemy/projectile budgets.
+- Two combined boss mechanics starting at sector 20, three at sector 30.
+- Full local run snapshot with automatic save, Continue, confirmed replacement and Save/Main Menu.
+- Regression for quota growth, combined mechanics, snapshot roundtrip, portal and perk restoration, corrupt primary fallback and separate-process persistence.
+- Early-game seeded combat regression unchanged. Late-game balance and real Android/Windows lifecycle testing still required.

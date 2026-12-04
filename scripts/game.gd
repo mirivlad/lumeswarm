@@ -146,6 +146,16 @@ var options_return = "menu"
 var slider_drag = ""
 var slider_touch = -1
 var menu_focus = 0
+var run_store=preload("res://scripts/run_save.gd").new()
+var saved_run: Dictionary={}
+var autosave_clock=0.0
+const MENU_CONTINUE=Rect2(48,445,384,58)
+const MENU_NEW=Rect2(48,515,384,58)
+const MENU_SETTINGS=Rect2(48,585,384,58)
+const MENU_QUIT=Rect2(48,655,384,58)
+const PAUSE_SAVE_MENU=Rect2(48,562,384,64)
+const CONFIRM_NEW=Rect2(48,475,384,64)
+const CONFIRM_BACK=Rect2(48,560,384,64)
 const MENU_START = Rect2(48,480,384,64)
 const MENU_OPTIONS = Rect2(48,562,384,64)
 const MENU_EXIT = Rect2(48,644,384,64)
@@ -173,6 +183,7 @@ func _ready() -> void:
 	if smoke:
 		run_smoke()
 	else:
+		saved_run=run_store.load_snapshot()
 		music.play_track("menu")
 
 func load_profile() -> void:
@@ -193,7 +204,37 @@ func sound(id: String) -> void:
 	if not smoke:
 		audio.play_sound(id)
 
+func save_run() -> void:
+	if smoke or state not in ["run","paused","perk"] and not (state=="options" and options_return=="paused"): return
+	if hp<=0: return
+	var snapshot=run_store.capture(self)
+	var err=run_store.write(snapshot)
+	if err==OK:
+		saved_run=snapshot
+		autosave_clock=0
+	else: push_warning("Run save failed: %s"%err)
+
+func continue_run() -> void:
+	if saved_run.is_empty(): return
+	if not run_store.restore(self,saved_run):
+		push_warning("Run save could not be restored")
+		return
+	autosave_clock=0
+	music.set_run_paused(false)
+	if not smoke:
+		var track="victory" if director.transition>0 else ("boss" if director.boss_active else music.select_combat(elapsed,hp,max_hp,drones,enemies.size(),director.biome()))
+		music.play_track(track)
+
+func new_run_request() -> void:
+	if saved_run.is_empty(): start_run()
+	else:
+		state="confirm_new"
+		menu_focus=1
+
 func start_run() -> void:
+	if not smoke: run_store.clear()
+	saved_run.clear()
+	autosave_clock=0
 	player = Vector2(240, 650)
 	target = player
 	touch_id = -1
@@ -251,11 +292,14 @@ func start_run() -> void:
 	sound("confirm")
 	if not smoke:
 		music.begin_run()
+		save_run()
 
 func finish_run() -> void:
 	if state != "run":
 		return
 	state = "over"
+	if not smoke: run_store.clear()
+	saved_run.clear()
 	menu_focus=0
 	bank += earned
 	best = maxi(best, int(elapsed))
@@ -276,6 +320,7 @@ func offer_perks() -> void:
 	if choices.is_empty():
 		xp = 0
 		state = "run"
+	save_run()
 
 func apply_perk(id: String) -> void:
 	var spec: Array = []
@@ -311,6 +356,7 @@ func apply_perk(id: String) -> void:
 	visuals.pulse(player,GOLD,110.0,0.65)
 	state = "run"
 	if xp >= threshold(): offer_perks()
+	save_run()
 
 func save_audio_settings() -> void:
 	if smoke: return
@@ -334,12 +380,14 @@ func close_options() -> void:
 	sound("confirm")
 
 func return_to_menu() -> void:
+	save_run()
 	state="menu"
 	menu_focus=0
 	music.set_run_paused(false)
 	if not smoke: music.play_track("menu")
 
 func request_exit() -> void:
+	save_run()
 	save_audio_settings()
 	if not smoke: get_tree().quit()
 
@@ -367,15 +415,28 @@ func end_slider() -> void:
 func menu_action() -> void:
 	match state:
 		"menu":
-			match menu_focus:
-				0: start_run()
-				1: show_options()
-				2: request_exit()
+			if saved_run.is_empty():
+				match menu_focus:
+					0: start_run()
+					1: show_options()
+					2: request_exit()
+			else:
+				match menu_focus:
+					0: continue_run()
+					1: new_run_request()
+					2: show_options()
+					3: request_exit()
+		"confirm_new":
+			if menu_focus==0: start_run()
+			else:
+				state="menu"
+				menu_focus=0
 		"options":
 			if menu_focus==2: close_options()
 		"paused":
 			if menu_focus==0: toggle_pause()
-			else: show_options()
+			elif menu_focus==1: show_options()
+			else: return_to_menu()
 		"over":
 			if menu_focus==0: start_run()
 			else: return_to_menu()
@@ -400,14 +461,17 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
 			if slider_touch==-2 and slider_drag!="": set_slider_at(slider_drag,event.position.x)
 			return
-	if event is InputEventKey and event.pressed and state in ["menu","options","paused","over"]:
+	if event is InputEventKey and event.pressed and state in ["menu","options","paused","over","confirm_new"]:
 		if event.keycode==KEY_ESCAPE:
 			if state=="options": close_options()
 			elif state=="paused": toggle_pause()
 			elif state=="over": return_to_menu()
+			elif state=="confirm_new":
+				state="menu"
+				menu_focus=0
 			return
 		if event.keycode in [KEY_UP,KEY_DOWN]:
-			var count=3 if state in ["menu","options"] else 2
+			var count=(3 if saved_run.is_empty() else 4) if state=="menu" else (3 if state in ["options","paused"] else 2)
 			menu_focus=posmod(menu_focus+(1 if event.keycode==KEY_DOWN else -1),count)
 			return
 		if state=="options" and menu_focus<2 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
@@ -462,28 +526,46 @@ func toggle_pause() -> void:
 		touch_id = -1
 		mouse_held = false
 		target = player
+		save_run()
 	elif state == "paused":
 		state = "run"
 		music.set_run_paused(false)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
+		save_run()
 		if state=="options": save_audio_settings()
 		if state=="run": toggle_pause()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_run()
 		save_audio_settings()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if state=="options": close_options()
 		elif state in ["run","paused"]: toggle_pause()
 		elif state=="over": return_to_menu()
 		elif state=="menu": request_exit()
+		elif state=="confirm_new":
+			state="menu"
+			menu_focus=0
 
 func handle_tap(p: Vector2) -> bool:
 	match state:
 		"menu":
-			if MENU_START.has_point(p): start_run()
-			elif MENU_OPTIONS.has_point(p): show_options()
-			elif MENU_EXIT.has_point(p): request_exit()
+			if saved_run.is_empty():
+				if MENU_START.has_point(p): start_run()
+				elif MENU_OPTIONS.has_point(p): show_options()
+				elif MENU_EXIT.has_point(p): request_exit()
+			else:
+				if MENU_CONTINUE.has_point(p): continue_run()
+				elif MENU_NEW.has_point(p): new_run_request()
+				elif MENU_SETTINGS.has_point(p): show_options()
+				elif MENU_QUIT.has_point(p): request_exit()
+			return true
+		"confirm_new":
+			if CONFIRM_NEW.has_point(p): start_run()
+			elif CONFIRM_BACK.has_point(p):
+				state="menu"
+				menu_focus=0
 			return true
 		"options":
 			if OPTIONS_BACK.has_point(p): close_options()
@@ -495,6 +577,7 @@ func handle_tap(p: Vector2) -> bool:
 		"paused":
 			if PAUSE_RESUME.has_point(p): toggle_pause()
 			elif PAUSE_OPTIONS.has_point(p): show_options()
+			elif PAUSE_SAVE_MENU.has_point(p): return_to_menu()
 			return true
 		"perk":
 			for i in range(choices.size()):
@@ -515,6 +598,9 @@ func _process(delta: float) -> void:
 		if state == "run" and not smoke:
 			if not director.boss_active and director.transition <= 0:
 				music.update_combat(elapsed, hp, max_hp, drones, enemies.size(), director.biome())
+	if state in ["run","perk"]:
+		autosave_clock+=delta
+		if autosave_clock>=5.0: save_run()
 	visuals.advance(minf(delta,0.05),player,state == "run")
 	queue_redraw()
 
@@ -895,6 +981,7 @@ func tick(dt: float) -> void:
 			hostile.clear()
 			bullets.clear()
 			if xp>=threshold(): offer_perks()
+			save_run()
 		return
 	elapsed += dt
 	invuln = maxf(0, invuln-dt)
@@ -1182,7 +1269,7 @@ func draw_options() -> void:
 	menu_button(OPTIONS_BACK,"НАЗАД",2)
 
 func _draw() -> void:
-	var home=state=="menu" or (state=="options" and options_return=="menu")
+	var home=state in ["menu","confirm_new"] or (state=="options" and options_return=="menu")
 	visuals.background(self, SIZE*0.5 if home else player, 0 if home else director.biome())
 	if not home:
 		var jolt = Vector2(sin(world_time*85),cos(world_time*103))*shake if state == "run" else Vector2.ZERO
@@ -1262,7 +1349,9 @@ func _draw() -> void:
 		if director.boss_active:
 			for e in enemies:
 				if e.get("kind","")=="boss":
-					text_at("%s • %d/3 · %s" % [BOSS_NAMES[e.variant],e.stage+1,BIOMES.LABELS[boss_mechanics.mode(e)]],Vector2(20,126),14,BOSS_COLORS[e.variant])
+					var modes=boss_mechanics.combo_modes(e,director.sector)
+					var description=BIOMES.LABELS[modes[0]] if modes.size()==1 else "Комбинация ×%d"%modes.size()
+					text_at("%s • %d/3 · %s" % [BOSS_NAMES[e.variant],e.stage+1,description],Vector2(20,126),14,BOSS_COLORS[e.variant])
 					draw_rect(Rect2(20,103,440,9),Color("#35152f"))
 					draw_rect(Rect2(20,103,440*clampf(float(e.hp)/e.maxhp,0,1),9),RED)
 					break
@@ -1283,10 +1372,22 @@ func _draw() -> void:
 			centered("L U M E S W A R M",292,19,PURPLE)
 			centered("Из искры рождается рой",357,23)
 			centered("Рекорд: %d с   Кристаллы: %d"%[best,bank],422,18,GOLD)
-			menu_button(MENU_START,"СТАРТ",0)
-			menu_button(MENU_OPTIONS,"ОПЦИИ",1)
-			menu_button(MENU_EXIT,"ВЫХОД",2)
-			centered("0.3.2 • IMPACT",810,15,Color("#85a6b8"))
+			if saved_run.is_empty():
+				menu_button(MENU_START,"СТАРТ",0)
+				menu_button(MENU_OPTIONS,"ОПЦИИ",1)
+				menu_button(MENU_EXIT,"ВЫХОД",2)
+			else:
+				menu_button(MENU_CONTINUE,"ПРОДОЛЖИТЬ",0)
+				menu_button(MENU_NEW,"НОВЫЙ ЗАБЕГ",1)
+				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
+				menu_button(MENU_QUIT,"ВЫХОД",3)
+				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
+			centered("0.3.3 • ENDURANCE",810,15,Color("#85a6b8"))
+		"confirm_new":
+			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
+			centered("Текущий забег будет заменён.",400,21)
+			menu_button(CONFIRM_NEW,"НАЧАТЬ ЗАНОВО",0)
+			menu_button(CONFIRM_BACK,"ОТМЕНА",1)
 		"options":
 			draw_options()
 		"over":
@@ -1299,6 +1400,7 @@ func _draw() -> void:
 			centered("ПАУЗА",330,42,CYAN)
 			menu_button(PAUSE_RESUME,"ПРОДОЛЖИТЬ",0)
 			menu_button(PAUSE_OPTIONS,"ОПЦИИ",1)
+			menu_button(PAUSE_SAVE_MENU,"СОХРАНИТЬ И В МЕНЮ",2)
 		"perk":
 			centered("ЭВОЛЮЦИЯ",196,38,GOLD)
 			centered("Выбери усиление • уровень %d" % (level+1),231,20)

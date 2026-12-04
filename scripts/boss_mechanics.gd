@@ -16,8 +16,38 @@ func add(kind: String, p: Vector2, width: float, delay: float, duration: float, 
 	h.merge(extra,true)
 	hazards.append(h)
 
+func combo_modes(e: Dictionary,sector: int) -> Array:
+	var main=mode(e)
+	var result=[main]
+	var count=1 if sector<19 else (2 if sector<29 else 3)
+	# At most one movement/beam mechanic and one extra spatial trap.
+	# Always include a projectile or support attack so warning zones do not cover the arena.
+	var projectile=["fan","cross","lanes","spiral","summon","shield","repair"]
+	var spatial=["mine","gravity","wall","sweep"]
+	var pool=projectile.duplicate()
+	if main in projectile: pool=spatial.duplicate()
+	if count>=2:
+		result.append(pool[(e.variant+e.stage+e.pattern)%pool.size()])
+	if count>=3:
+		var third=projectile.duplicate()
+		for used in result: third.erase(used)
+		result.append(third[(e.variant+e.stage+e.pattern+2)%third.size()])
+	return result
+
 func attack(g,e: Dictionary) -> void:
-	var m=mode(e)
+	var modes=combo_modes(e,g.director.sector)
+	e.combo=modes
+	# Extras share the same attack window; primary owns the beam/dash state.
+	for i in range(1,modes.size()): perform(g,e,modes[i])
+	perform(g,e,modes[0])
+	if modes[0]=="beam": return
+	e.attacks+=1
+	e.pattern+=1
+	e.fire=2.35-e.stage*0.18
+	g.visuals.pulse(e.p,BIOMES.COLORS[e.variant],55,0.35)
+	g.visuals.impact.add("charge",e.p,70,BIOMES.COLORS[e.variant],0.45)
+
+func perform(g,e: Dictionary,m: String) -> void:
 	var stage: int=e.stage
 	var aim: Vector2=e.p.direction_to(g.player)
 	match m:
@@ -72,11 +102,6 @@ func attack(g,e: Dictionary) -> void:
 		"sweep":
 			var lane=clampf(g.player.x,55,425)
 			add("sweep",Vector2(lane,160),42+stage*5,1.15,0.5)
-	e.attacks+=1
-	e.pattern+=1
-	e.fire=2.35-stage*0.18
-	g.visuals.pulse(e.p,BIOMES.COLORS[e.variant],55,0.35)
-	g.visuals.impact.add("charge",e.p,70,BIOMES.COLORS[e.variant],0.45)
 
 func advance(g,dt: float) -> void:
 	for i in range(hazards.size()-1,-1,-1):

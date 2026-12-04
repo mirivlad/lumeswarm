@@ -16,12 +16,12 @@ func verify() -> void:
 	var quotas=[]
 	for i in range(60):
 		var q=g.director.next_quota(i,rng)
-		assert(q>=22 and q<=53)
+		assert(q>=22 and q<=22+i*2+5+int(maxi(0,i-8)/5.0))
 		if i<8 and i>0: assert(q==last+2)
 		if q<last: decreases+=1
 		last=q
 		quotas.append(q)
-	assert(decreases>0)
+	assert(decreases>0 and quotas[-1]>100)
 	# Time alone must not trigger a boss.
 	g.director.clock=1000
 	g.director.tick(g,0.01)
@@ -91,7 +91,7 @@ func verify() -> void:
 			var before=g.enemies.size()
 			if m=="repair": e.hp=int(ceil(e.maxhp*[1.0,0.66,0.33][stage]))-20
 			var hp0=e.hp
-			g.boss_mechanics.attack(g,e)
+			g.boss_mechanics.perform(g,e,m)
 			match m:
 				"mine","gravity","wall","sweep","dash": assert(not g.boss_mechanics.hazards.is_empty(),str(m))
 				"shield": assert(e.guard>0)

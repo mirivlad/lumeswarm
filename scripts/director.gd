@@ -42,7 +42,10 @@ func reset() -> void:
 
 func next_quota(index: int, rng: RandomNumberGenerator) -> int:
 	if index<8: return 22+index*2
-	return clampi(36+mini(12,int((index-8)*0.7))+rng.randi_range(-5,5),31,53)
+	# Unbounded trend, with modest random variation after the introductory sectors.
+	var base=22+index*2
+	var spread=5+int((index-8)/5.0)
+	return maxi(22,base+rng.randi_range(-spread,spread))
 
 func record_kill() -> void:
 	if not boss_active and transition<=0: sector_kills+=1
@@ -52,10 +55,10 @@ func biome() -> int:
 
 # Fixed sector/phase budgets: never scale to the player's current build.
 func enemy_budget() -> int:
-	return [5,6,4,7,8,6][phase]+mini(sector,5)
+	return mini(90,[5,6,4,7,8,6][phase]+maxi(mini(sector,5),int(sector*0.75)))
 
 func projectile_budget() -> int:
-	return (25 if boss_active else [11,15,10,19,23,25][phase])+mini(sector*4,24)
+	return (25 if boss_active else [11,15,10,19,23,25][phase])+mini(sector*4,24)+mini(maxi(0,sector-6)*2,110)
 
 func tick(game, dt: float) -> void:
 	if transition > 0:
@@ -119,6 +122,9 @@ func tick(game, dt: float) -> void:
 	if phase == 1 and (sector>0 or game.rng.randf()<0.35): count = 2
 	elif phase == 3 and sector>0: count = 2
 	elif phase == 4 and sector>0: count = 2
+	if phase!=2: count+=int(sector/4.0)
+	else: count+=int(sector/12.0)
+	# Keep individual formations within the playfield, distribute large waves in rows.
 	var x = game.rng.randf_range(70,410)
 	count = mini(count,enemy_budget()-game.enemies.size())
 	for i in range(count):
@@ -126,7 +132,11 @@ func tick(game, dt: float) -> void:
 		if sector>=1 and game.rng.randf()<minf(0.35,0.12+sector*0.045):
 			var options = ["shielded","swift"] if kind in ["scout","rammer","sniper"] else ["shielded","swift","burst"]
 			trait_=options[game.rng.randi_range(0,options.size()-1)]
-		game.spawn_kind(kind,Vector2(clampf(x+(i-(count-1)*0.5)*56,25,455),-35-i*27),trait_)
+		var row=int(i/7.0)
+		var columns=mini(7,count-row*7)
+		var col=i%7
+		var px=clampf(x+(col-(columns-1)*0.5)*56,25,455) if count<=5 else 35+col*410.0/maxi(1,columns-1)
+		game.spawn_kind(kind,Vector2(px,-35-i*27 if count<=5 else -35-row*75-col*12),trait_)
 	spawn_in = [1.0,1.08,2.1,1.04,0.94][phase] / (1.0+minf(sector*0.045,0.40))
 
 func boss_defeated(game, wreck: Dictionary) -> void:
