@@ -36,3 +36,6 @@ Portable Linux x86_64 and Windows x86_64 ZIP archives include the executable and
 
 ### 0.2.2 — Flight balance
 Ordinary enemies retreat after two attack volleys, a bounded attack pass, or reaching the lower field; they no longer linger behind the player. Drones target visible enemies in every direction and lead moving targets. Fixed wave and projectile budgets, reduced early enemy HP and projectile speed, more accessible XP, smaller core hitbox and recovery clearance. Early levels grant one hull point; sector completion restores two. All 24 perks and three boss variants remain.
+
+### 0.2.3 — Horizons
+Five rotating biomes and bosses. Ordinary waves stop at 55 seconds without deleting the remaining ships or their projectiles. After boss defeat a 5.8-second cinematic shows destruction, smoke, portal entry and emergence in the next biome; existing enemies retreat and collected/uncollected experience and upgrades are retained. The next sector begins only after the cinematic. Three color-coded elite traits: blue three-point shield, amber +30% movement speed, violet extra projectiles. Elite variants appear from sector two. Slightly more frequent ordinary volleys and denser waves, still bounded. The two new bosses use original procedural formations of existing sprites and distinct attack patterns.

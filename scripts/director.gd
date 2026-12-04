@@ -1,6 +1,6 @@
 extends RefCounted
 ## Scripted wave shapes with escalating sectors, independent of player upgrades.
-const NAMES = ["ЗВЁЗДНАЯ ПУСТОШЬ", "ЖИВАЯ ТУМАННОСТЬ", "КЛАДБИЩЕ ЦИВИЛИЗАЦИЙ"]
+const NAMES = ["ЗВЁЗДНАЯ ПУСТОШЬ", "ЖИВАЯ ТУМАННОСТЬ", "КЛАДБИЩЕ ЦИВИЛИЗАЦИЙ", "ЛЕДЯНОЙ ПОЯС", "РАЗЛОМ"]
 const PHASES = ["Разведка", "Эскадрилья", "Передышка", "Штурм", "Засада", "Страж"]
 const PHASE_ENDS = [9.0, 20.0, 27.0, 42.0, 55.0]
 const POOLS = [
@@ -8,6 +8,15 @@ const POOLS = [
 	[["scout","rammer"],["rammer","interceptor","gunner"],["scout"],["carrier","heavy","rammer"],["sniper","carrier","gunner"]],
 	[["gunner","interceptor"],["sniper","heavy","interceptor"],["scout"],["heavy","carrier","gunner"],["sniper","heavy","carrier"]]
 ]
+const EXTRA_POOLS = [
+	[["scout","interceptor"],["gunner","interceptor"],["scout"],["heavy","sniper","gunner"],["heavy","interceptor","sniper"]],
+	[["rammer","scout"],["carrier","gunner"],["scout"],["carrier","rammer","sniper"],["heavy","carrier","interceptor"]]
+]
+const TRANSITION_DURATION = 5.8
+var switched = false
+var death_pos = Vector2.ZERO
+var death_variant = 0
+var entry_pos = Vector2.ZERO
 var sector = 0
 var clock = 0.0
 var phase = 0
@@ -24,20 +33,39 @@ func reset() -> void:
 	boss_active = false
 	transition = 0.0
 	bosses = 0
+	switched = false
 
 func biome() -> int:
-	return sector % 3
+	return sector % NAMES.size()
 
 # Fixed sector/phase budgets: never scale to the player's current build.
 func enemy_budget() -> int:
-	return [4,5,4,6,7,5][phase]+mini(sector,5)
+	return [5,6,4,7,8,6][phase]+mini(sector,5)
 
 func projectile_budget() -> int:
-	return (25 if boss_active else [10,14,10,18,22,25][phase])+mini(sector*4,24)
+	return (25 if boss_active else [11,15,10,19,23,25][phase])+mini(sector*4,24)
 
 func tick(game, dt: float) -> void:
 	if transition > 0:
 		transition = maxf(0,transition-dt)
+		game.transition_step(dt,TRANSITION_DURATION-transition)
+		if transition<=1.35 and not switched:
+			switched=true
+			sector += 1
+			clock=0
+			phase=0
+			spawn_in=0.9
+			game.player=Vector2(240,270)
+			game.target=game.player
+			game.visuals.reset()
+		if transition<=0:
+			game.player=Vector2(240,650)
+			game.target=game.player
+			game.touch_id=-1
+			game.mouse_held=false
+			game.hp=mini(game.max_hp,game.hp+2)
+			game.invuln=1.5
+			game.announce("СЕКТОР %d • %s" % [sector+1,NAMES[biome()]],2.5)
 		return
 	if boss_active:
 		return
@@ -52,8 +80,6 @@ func tick(game, dt: float) -> void:
 		spawn_in = 0.4
 	if phase == 5:
 		boss_active = true
-		game.enemies.clear()
-		game.hostile.clear()
 		game.spawn_kind("boss",Vector2(240,-75))
 		game.announce("БОСС: "+game.BOSS_NAMES[biome()],2.0)
 		if not game.smoke:
@@ -65,33 +91,32 @@ func tick(game, dt: float) -> void:
 	if game.enemies.size()>=enemy_budget():
 		spawn_in=0.45
 		return
-	var pool = POOLS[biome()][phase]
+	var pool = (POOLS+EXTRA_POOLS)[biome()][phase]
 	if sector==0:
 		pool = [["scout"],["scout","gunner"],["scout"],["gunner","rammer","scout"],["gunner","heavy","interceptor","sniper"]][phase]
 	var kind: String = pool[game.rng.randi_range(0,pool.size()-1)]
 	var count = 1
-	if phase == 1 and sector>0: count = 2
+	if phase == 1 and (sector>0 or game.rng.randf()<0.35): count = 2
 	elif phase == 3 and sector>0: count = 2
 	elif phase == 4 and sector>0: count = 2
 	var x = game.rng.randf_range(70,410)
 	count = mini(count,enemy_budget()-game.enemies.size())
 	for i in range(count):
-		game.spawn_kind(kind,Vector2(clampf(x+(i-(count-1)*0.5)*56,25,455),-35-i*27))
-	spawn_in = [1.05,1.15,2.1,1.12,1.0][phase] / (1.0+minf(sector*0.045,0.40))
+		var trait_ = ""
+		if sector>=1 and game.rng.randf()<minf(0.35,0.12+sector*0.045):
+			var options = ["shielded","swift"] if kind in ["scout","rammer","sniper"] else ["shielded","swift","burst"]
+			trait_=options[game.rng.randi_range(0,options.size()-1)]
+		game.spawn_kind(kind,Vector2(clampf(x+(i-(count-1)*0.5)*56,25,455),-35-i*27),trait_)
+	spawn_in = [1.0,1.08,2.1,1.04,0.94][phase] / (1.0+minf(sector*0.045,0.40))
 
-func boss_defeated(game) -> void:
+func boss_defeated(game, wreck: Dictionary) -> void:
 	if not boss_active: return
-	boss_active = false
-	bosses += 1
-	sector += 1
-	clock = 0.0
-	phase = 0
-	transition = 3.2
-	spawn_in = 0.7
-	game.hostile.clear()
-	game.enemies.clear()
-	game.hp = mini(game.max_hp,game.hp+2)
-	game.announce("СЕКТОР %d • %s" % [sector+1,NAMES[biome()]],3.2)
-	game.visuals.pulse(game.player,Color("#ffe6a1"),330,1.15)
-	if not game.smoke:
-		game.music.play_track("victory")
+	boss_active=false
+	bosses+=1
+	transition=TRANSITION_DURATION
+	switched=false
+	death_pos=wreck.p
+	death_variant=wreck.variant
+	entry_pos=game.player
+	game.begin_transition(wreck)
+	if not game.smoke: game.music.play_track("victory")

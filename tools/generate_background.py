@@ -48,3 +48,14 @@ Y,X=np.mgrid[0:256,0:144]
 d=np.maximum(np.abs((X-71.5)/71.5),np.abs((Y-127.5)/127.5))
 alpha=np.clip((d-.55)/.45,0,1)**2
 save("damage.png",np.stack([np.ones_like(d)*255,np.ones_like(d)*22,np.ones_like(d)*45,alpha*255],axis=-1))
+# Ice: periodic faceted crystalline veins.
+n=fbm(); m=fbm()
+facet=np.maximum(0,1-np.abs(np.sin(2*np.pi*(u*4+v*3+n*0.65)))*8)
+facet2=np.maximum(0,1-np.abs(np.sin(2*np.pi*(u*3-v*5+m*.5)))*12)
+ice=(facet+facet2*.6)*np.clip((n-.32)*2,0,1)
+save("ice.png",np.stack([8+n*16+ice*58,19+m*30+ice*95,35+n*45+ice*115],axis=-1))
+# Rift: periodic turbulent red-violet fractures and dark wells.
+n=fbm(); m=fbm()
+fracture=np.exp(-np.abs(np.sin(2*np.pi*(u*2+v*2+n*1.8)))*8)
+rift=fracture*np.clip((m-.25)*2,0,1)
+save("rift.png",np.stack([16+n*29+rift*100,5+m*10+rift*19,25+m*43+rift*100],axis=-1))

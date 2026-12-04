@@ -71,7 +71,7 @@ func verify() -> void:
 			if g.director.sector==0:
 				max_enemies=maxi(max_enemies,g.enemies.size())
 				max_shots=maxi(max_shots,g.hostile.size())
-				assert(max_enemies<=7)
+				assert(max_enemies<=9)
 				assert(max_shots<=25)
 		results.append([seed_,int(g.elapsed),g.level,g.director.bosses,g.hp,max_enemies,max_shots,snappedf(first_level,0.1)])
 	print("FLIGHT PASS: exit routes, rear aim, sniper warning; runs [seed, seconds, level, bosses, hp, enemies, shots, first perk]=",results)

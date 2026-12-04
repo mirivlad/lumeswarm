@@ -58,7 +58,7 @@ func verify() -> void:
 	g.damage_enemy(e,1)
 	assert(e.hp==hp0-1)
 	var patterns = []
-	for v in range(3):
+	for v in range(5):
 		g.start_run()
 		g.director.sector=v
 		g.spawn_kind("boss",Vector2(240,-75))
@@ -89,7 +89,7 @@ func verify() -> void:
 			g.damage_enemy(e,100000)
 			if stage<2: assert(e.stage==stage+1 and e.hp>0)
 			else: assert(e.hp==0)
-	assert(patterns[0]!=patterns[1] and patterns[1]!=patterns[2] and patterns[0]!=patterns[2])
+	assert(patterns[0]!=patterns[1] and patterns[1]!=patterns[2] and patterns[0]!=patterns[2] and patterns[3]!=patterns[4])
 	print("BALANCE PASS: 24 perks, caps, prerequisites, independent DPS, offscreen protection, six attacks minimum per boss; tiers=",counts," patterns=",patterns)
 	for player in g.music.players:
 		player.stop()

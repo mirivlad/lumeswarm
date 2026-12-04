@@ -67,3 +67,11 @@
 - First-sector spawn and projectile budgets; fewer early simultaneous threats.
 - Faster early upgrades, modest healing and clearer dodging opportunities.
 - Five seeded 100-second simulations with ordinary health, no invulnerability cheat; all reached sector 2. Human playtesting still needed.
+
+### 0.2.3 — Horizons
+- Preserve existing foes and bullets at boss arrival; stop ordinary wave spawns.
+- Multi-stage destruction and portal transition with smoke, shake, visual flash and ship materialization.
+- Ice Belt and Rift biomes; Cryoguard and Singularity bosses.
+- Three elite traits and modest increase in wave density and shooting frequency.
+- Regression: preserved enemies, five biome transitions and wrap, shield absorption, swift speed, burst bullets, five boss attack patterns, rendered cinematic frames.
+- Balance: four of five seeded 100-second pilot simulations survived and defeated the first boss; human testing remains necessary.

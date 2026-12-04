@@ -5,6 +5,8 @@ const CURRENTS = preload("res://assets/backgrounds/currents.png")
 const GLOW = preload("res://assets/backgrounds/glow.png")
 const LIVING = preload("res://assets/backgrounds/living.png")
 const RUINS = preload("res://assets/backgrounds/ruins.png")
+const ICE = preload("res://assets/backgrounds/ice.png")
+const RIFT = preload("res://assets/backgrounds/rift.png")
 const DAMAGE = preload("res://assets/backgrounds/damage.png")
 const SIZE = Vector2(480,854)
 var stars: Array[Vector4] = []
@@ -54,9 +56,9 @@ func tiled(canvas: Node2D, tex: Texture2D, offset: Vector2, modulate_color: Colo
 			canvas.draw_texture_rect(tex,Rect2(Vector2(x+dx*SIZE.x,y+dy*SIZE.y),SIZE),false,modulate_color)
 
 func background(canvas: Node2D, pos: Vector2, biome: int = 0) -> void:
-	var tex: Texture2D = [NEBULA,LIVING,RUINS][biome]
+	var tex: Texture2D = [NEBULA,LIVING,RUINS,ICE,RIFT][biome]
 	tiled(canvas,tex,Vector2((240-pos.x)*0.065,time*12),Color.WHITE)
-	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.17,time*31),[Color(0.8,0.9,1,0.75),Color(0.5,1,0.6,0.75),Color(1,0.65,0.2,0.65)][biome])
+	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.17,time*31),[Color(0.8,0.9,1,0.75),Color(0.5,1,0.6,0.75),Color(1,0.65,0.2,0.65),Color(0.45,0.8,1,0.85),Color(1,0.3,0.8,0.85)][biome])
 	for s in stars:
 		var depth = s.z
 		var point = Vector2(fposmod(s.x+(240-pos.x)*depth*0.26,480),fposmod(s.y+time*(13+depth*145),854))

@@ -36,6 +36,11 @@ var repair = 0
 var repair_clock = 0.0
 var weapon_clock = 0.0
 var enemy_serial = 0
+var wreck: Dictionary = {}
+var death_fx_clock = 0.0
+var smoke_clouds: Array[Dictionary] = []
+const PORTAL_POS = Vector2(240,270)
+const TRAIT_COLORS = {"shielded":Color("#65b5ff"),"swift":Color("#ffbd64"),"burst":Color("#ed66ff")}
 const PERK_RULES = preload("res://scripts/perks.gd")
 var perk_rules = PERK_RULES.new()
 var ranks: Dictionary = {}
@@ -45,8 +50,8 @@ var lightning_clock = 0.0
 var pulse_clock = 0.0
 var orbit_clock = 0.0
 var xp_fraction = 0.0
-const BOSS_NAMES = ["ПРИЗМА", "МАТРИАРХ", "ОБЕЛИСК"]
-const BOSS_COLORS = [Color("#ff78b9"),Color("#78ffb4"),Color("#ffbd67")]
+const BOSS_NAMES = ["ПРИЗМА", "МАТРИАРХ", "ОБЕЛИСК", "КРИОСТРАЖ", "СИНГУЛЯРНОСТЬ"]
+const BOSS_COLORS = [Color("#ff78b9"),Color("#78ffb4"),Color("#ffbd67"),Color("#8ce5ff"),Color("#ef75ff")]
 
 func rank(id: String) -> int:
 	return int(ranks.get(id,0))
@@ -191,6 +196,9 @@ func start_run() -> void:
 	hostile.clear()
 	beams.clear()
 	director.reset()
+	wreck.clear()
+	smoke_clouds.clear()
+	death_fx_clock=0
 	ranks.clear()
 	drone_clock = 0
 	missile_clock = 0
@@ -371,7 +379,7 @@ func announce(message: String, duration: float) -> void:
 	banner = message
 	banner_time = duration
 
-func spawn_kind(kind: String, pos: Vector2) -> void:
+func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if enemies.size() >= LIMIT_ENEMIES: return
 	enemy_serial += 1
 	var spec = ENEMY_DATA[kind]
@@ -382,7 +390,7 @@ func spawn_kind(kind: String, pos: Vector2) -> void:
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
-	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0})
+	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0})
 
 func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
@@ -440,7 +448,11 @@ func damage_enemy(e: Dictionary, amount: int) -> void:
 			else:
 				e.hp = 0
 	else:
-		e.hp -= amount
+		var absorb = mini(amount,int(e.get("barrier",0)))
+		if absorb>0:
+			e.barrier-=absorb
+			visuals.pulse(e.p,TRAIT_COLORS["shielded"],float(e.r)*1.8,0.25)
+		e.hp -= amount-absorb
 	e.hit = 0.12
 
 func boss_attack(e: Dictionary, dt: float) -> void:
@@ -477,6 +489,20 @@ func boss_attack(e: Dictionary, dt: float) -> void:
 			spread(e.p,Vector2.DOWN,4+stage*2,0.32,165)
 			e.pattern += 1
 			return
+		3:
+			# Ice salvos: slow wide waves with a deliberate open lane.
+			var gap = e.pattern%5
+			for i in range(5):
+				if i==gap: continue
+				enemy_shot(Vector2(48+i*96,e.p.y+35),Vector2.DOWN,155+stage*18,7)
+			if stage>=1: spread(e.p,aim,3,0.32,185)
+		4:
+			# Rotating paired spiral arms, rather than a full radial ring.
+			for i in range(4+stage):
+				var angle = e.pattern*0.47+i*0.18
+				enemy_shot(e.p,Vector2.from_angle(angle),180+stage*20,5)
+				enemy_shot(e.p,Vector2.from_angle(angle+PI),180+stage*20,5)
+			if stage>=1: enemy_shot(e.p,aim,240,7)
 	e.pattern += 1
 	e.attacks += 1
 	e.fire = 2.35-stage*0.25
@@ -507,10 +533,10 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 		"gunner","sniper","carrier","heavy":
 			move = Vector2(sin(e.age*1.6+e.phase)*55,float(e.v)*(0.30 if e.p.y>270 else 1.0))
 		"boss":
-			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0][e.variant],0)
+			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0,70.0,130.0][e.variant],0)
 			if e.warning>0: move = Vector2.ZERO
 	if kind=="sniper" and e.warning>0: move=Vector2.ZERO
-	e.motion = move*(1.0-rank("cryo")*0.15 if e.slow>0 and kind!="boss" else 1.0)
+	e.motion = move*(1.3 if e.get("trait","")=="swift" else 1.0)*(1.0-rank("cryo")*0.15 if e.slow>0 and kind!="boss" else 1.0)
 	e.p += e.motion*dt
 	if kind == "boss" or kind in ["gunner","sniper","carrier","heavy"]:
 		e.p.x = clampf(e.p.x, float(e.r),480-float(e.r))
@@ -529,7 +555,7 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 				beams.append({"a":e.p,"b":end,"life":0.23,"c":RED,"width":7.0})
 				if Geometry2D.get_closest_point_to_segment(player,e.p,end).distance_to(player) < 17:
 					hurt_player(2)
-				e.fire = 3.2
+				e.fire = 2.85
 				e.volleys = int(e.get("volleys",0))+1
 		elif e.fire <= 0:
 			e.aim = e.p.direction_to(player)
@@ -542,11 +568,13 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 		"gunner","interceptor": enemy_shot(e.p,aim,250)
 		"heavy": spread(e.p,aim,5,0.21,200)
 		"carrier":
-			if enemies.size()<director.enemy_budget(): spawn_kind("scout",e.p+Vector2(-28,26))
-			if enemies.size()<director.enemy_budget(): spawn_kind("rammer",e.p+Vector2(28,26))
+			if not director.boss_active and enemies.size()<director.enemy_budget(): spawn_kind("scout",e.p+Vector2(-28,26))
+			if not director.boss_active and enemies.size()<director.enemy_budget(): spawn_kind("rammer",e.p+Vector2(28,26))
 			spread(e.p,Vector2.DOWN,3,0.25,180)
 	e.volleys = int(e.get("volleys",0))+1
-	e.fire = float(ENEMY_DATA[kind][3])
+	if e.get("trait","")=="burst" and kind!="sniper":
+		spread(e.p,aim,2,0.30,210)
+	e.fire = float(ENEMY_DATA[kind][3])*0.88
 	visuals.pulse(e.p,ENEMY_COLORS[kind],22,0.22)
 
 func kill_enemy(index: int) -> void:
@@ -561,7 +589,7 @@ func kill_enemy(index: int) -> void:
 		xp += value
 		burst(e.p,GOLD,85)
 		visuals.pulse(e.p,GOLD,300,1.2)
-		director.boss_defeated(self)
+		director.boss_defeated(self,e)
 	else:
 		pickups.append({"p":e.p,"value":value})
 		burst(e.p,ENEMY_COLORS[kind],24 if e.heavy else 15)
@@ -613,6 +641,7 @@ func special_weapons(dt: float) -> void:
 			visited.append(e)
 			damage_enemy(e,3+lightning*2)
 			if e.hp <= 0: kill_enemy(chosen)
+			if director.transition>0: return
 	pulse_clock -= dt
 	if rank("pulse")>0 and pulse_clock<=0:
 		pulse_clock = 5.0
@@ -623,6 +652,7 @@ func special_weapons(dt: float) -> void:
 			if e.p.distance_to(player)<=130:
 				damage_enemy(e,rank("pulse")*8)
 				if e.hp<=0: kill_enemy(j)
+				if director.transition>0: return
 	orbit_clock -= dt
 	if rank("orbit")>0 and orbit_clock<=0:
 		var best_ = -1
@@ -665,7 +695,75 @@ func burst(pos: Vector2, color: Color, count: int) -> void:
 			break
 		particles.append({"p":pos, "v":Vector2.from_angle(rng.randf_range(0,TAU)) * rng.randf_range(40,240), "life":rng.randf_range(0.18,0.65), "c":color})
 
+func begin_transition(e: Dictionary) -> void:
+	wreck=e.duplicate(true)
+	death_fx_clock=0
+	smoke_clouds.clear()
+	shake=20
+	touch_id=-1
+	mouse_held=false
+	banner_time=0
+	# Existing ships fly away, not deleted. Their projectiles drift out.
+	for other in enemies:
+		other.retreat=true
+		other.warning=0.0
+
+func transition_step(dt: float,t: float) -> void:
+	shake=maxf(0,shake-dt*20)
+	damage_flash=0
+	for i in range(enemies.size()-1,-1,-1):
+		var e=enemies[i]
+		e.p+=Vector2(0,310)*dt
+		if e.p.y>SIZE.y+100: enemies.remove_at(i)
+	for i in range(hostile.size()-1,-1,-1):
+		hostile[i].p+=hostile[i].v*dt
+		hostile[i].life-=dt*3
+		if hostile[i].life<=0 or hostile[i].p.y>950 or hostile[i].p.y< -100 or hostile[i].p.x< -100 or hostile[i].p.x>580: hostile.remove_at(i)
+	for i in range(bullets.size()-1,-1,-1):
+		bullets[i].p+=bullets[i].v*dt
+		if not Rect2(-100,-100,680,1054).has_point(bullets[i].p): bullets.remove_at(i)
+	for item in pickups:
+		xp+=item.value
+	pickups.clear()
+	if t<1.9:
+		death_fx_clock-=dt
+		if death_fx_clock<=0:
+			death_fx_clock=0.16
+			var pos: Vector2=director.death_pos+Vector2.from_angle(rng.randf_range(0,TAU))*rng.randf_range(0,65)
+			burst(pos,Color("#ffb06a"),27)
+			burst(pos,Color("#fff2c0"),12)
+			visuals.pulse(pos,GOLD,95,0.5)
+			smoke_clouds.append({"p":pos,"life":1.9,"r":rng.randf_range(18,36)})
+			shake=16
+			sound("explosion")
+	elif t<4.45:
+		var progress=smoothstep(0.0,1.0,clampf((t-2.15)/2.30,0,1))
+		player=director.entry_pos.lerp(PORTAL_POS,progress)
+	elif director.switched:
+		player=PORTAL_POS.lerp(Vector2(240,650),smoothstep(0.0,1.0,clampf((t-4.45)/1.35,0,1)))
+	for i in range(smoke_clouds.size()-1,-1,-1):
+		var cloud=smoke_clouds[i]
+		cloud.life-=dt
+		cloud.p.y+=dt*23
+		cloud.r+=dt*22
+		if cloud.life<=0: smoke_clouds.remove_at(i)
+	for i in range(particles.size()-1,-1,-1):
+		particles[i].p+=particles[i].v*dt
+		particles[i].life-=dt
+		if particles[i].life<=0: particles.remove_at(i)
+	for i in range(beams.size()-1,-1,-1):
+		beams[i].life-=dt
+		if beams[i].life<=0: beams.remove_at(i)
+
 func tick(dt: float) -> void:
+	if director.transition>0:
+		director.tick(self,dt)
+		if director.transition<=0:
+			wreck.clear()
+			hostile.clear()
+			bullets.clear()
+			if xp>=threshold(): offer_perks()
+		return
 	elapsed += dt
 	invuln = maxf(0, invuln-dt)
 	shake = maxf(0,shake-dt*25)
@@ -686,6 +784,7 @@ func tick(dt: float) -> void:
 		fire_drones()
 		drone_clock += drone_interval(rank("drone_rate"))
 	special_weapons(dt)
+	if director.transition>0: return
 	if state != "run": return
 	for i in range(enemies.size()-1,-1,-1):
 		var e = enemies[i]
@@ -737,6 +836,7 @@ func tick(dt: float) -> void:
 				else: hit = true
 				break
 		if hit or b.p.y < -50 or b.p.y>900 or b.p.x < -50 or b.p.x>530: bullets.remove_at(i)
+		if director.transition>0: return
 	for i in range(pickups.size()-1,-1,-1):
 		var item = pickups[i]
 		item.age = float(item.get("age",0.0))+dt
@@ -806,12 +906,17 @@ func draw_enemy(e: Dictionary) -> void:
 	if kind in ["heavy","carrier"]: id = "enemy_heavy"
 	if kind == "boss":
 		c = BOSS_COLORS[e.variant]
-		id = ["guardian","enemy_heavy","guardian"][e.variant]
+		id = ["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][e.variant]
 	var width = float(e.r)*2.65
-	var tint = Color.WHITE.lerp(c,0.45) if kind!="scout" else Color.WHITE
+	var trait_: String=e.get("trait","")
+	if TRAIT_COLORS.has(trait_): c=TRAIT_COLORS[trait_]
+	var tint = Color.WHITE.lerp(c,0.65) if kind!="scout" or trait_!="" else Color.WHITE
 	if float(e.get("hit",0.0))>0: tint = Color(1.7,1.7,1.7)
 	visuals.glow(self,e.p,float(e.r)*1.5,Color(c,0.25))
 	if not draw_sprite(id,e.p,width,tint): draw_circle(e.p,e.r,c)
+	if int(e.get("barrier",0))>0: draw_arc(e.p,e.r+6,0,TAU,32,c,2.5,true)
+	if trait_=="swift": draw_line(e.p,e.p-Vector2(0,30),c,3,true)
+	if trait_=="burst": draw_circle(e.p+Vector2(-9,6),4,c); draw_circle(e.p+Vector2(9,6),4,c)
 	match kind:
 		"gunner":
 			draw_circle(e.p+Vector2(0,e.r*0.65),5,GOLD)
@@ -837,6 +942,15 @@ func draw_enemy(e: Dictionary) -> void:
 					var pos: Vector2 = e.p+Vector2(side*67,0)
 					draw_sprite("enemy_heavy",pos,81,Color("#ffcb77"))
 					draw_line(e.p,pos,Color(c,0.65),4,true)
+			if e.variant==3:
+				for side in [-1,1]:
+					draw_sprite("enemy_light",e.p+Vector2(side*75,12),90,Color("#a1eaff"))
+				draw_arc(e.p,90,PI,TAU,48,Color(c,0.7),5,true)
+			elif e.variant==4:
+				for i in range(4):
+					var pos: Vector2=e.p+Vector2.from_angle(world_time*0.7+i*TAU/4)*83
+					draw_sprite("guardian",pos,44,Color("#e995ff"))
+				draw_circle(e.p,21,Color("#18082c"))
 			draw_arc(e.p,e.r+9,0,TAU,48,Color(c,0.65),2,true)
 			var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][e.stage]))
 			if e.attacks<2 and e.hp<=maxi(1,floor_hp):
@@ -846,6 +960,28 @@ func draw_enemy(e: Dictionary) -> void:
 	if kind!="boss" and int(e.get("maxhp",1))>4 and e.hp<e.maxhp:
 		draw_rect(Rect2(e.p.x-e.r,e.p.y-e.r-7,e.r*2,3),Color("#291b35"))
 		draw_rect(Rect2(e.p.x-e.r,e.p.y-e.r-7,e.r*2*float(e.hp)/e.maxhp,3),c)
+
+func draw_transition() -> void:
+	var t=director.TRANSITION_DURATION-director.transition
+	if t<2.1 and not wreck.is_empty():
+		var fade_=1.0-clampf((t-0.65)/1.45,0,1)
+		draw_sprite(["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][director.death_variant],director.death_pos,175,Color(0.8,0.45,0.3,fade_))
+	for cloud in smoke_clouds:
+		visuals.glow(self,cloud.p,cloud.r,Color(0.38,0.39,0.46,clampf(cloud.life/1.9,0,1)*0.8))
+	if t>=1.8:
+		var scale_=smoothstep(0.0,1.0,clampf((t-1.8)/0.7,0,1))
+		if t>5.0: scale_*=1.0-smoothstep(0.0,1.0,(t-5.0)/0.8)
+		var r=85*scale_
+		if r>0.5:
+			visuals.glow(self,PORTAL_POS,r*1.7,Color(0.3,0.55,1,0.7))
+			draw_circle(PORTAL_POS,r*0.73,Color("#070a25"))
+			for i in range(5):
+				var a=world_time*(1.1+i*0.25)+i*TAU/5
+				draw_arc(PORTAL_POS,r*(0.62+i*0.095),a,a+PI*1.55,48,Color(0.4+i*0.11,0.68,1,0.75),3.0,true)
+			for i in range(18):
+				var a=world_time*2+i*TAU/18
+				var p=PORTAL_POS+Vector2.from_angle(a)*r*(0.92+0.15*sin(a*3))
+				draw_circle(p,2.3,Color("#e5f7ff"))
 
 func _draw() -> void:
 	visuals.background(self, player if state != "menu" else SIZE*0.5, director.biome())
@@ -858,12 +994,14 @@ func _draw() -> void:
 			var d = 5.0 + sin(world_time*7+item.p.x)*1.2
 			draw_colored_polygon(PackedVector2Array([item.p+Vector2(0,-d),item.p+Vector2(d,0),item.p+Vector2(0,d),item.p+Vector2(-d,0)]),GOLD)
 			draw_circle(item.p,1.7,Color.WHITE)
+		for e in enemies:
+			draw_enemy(e)
+		if director.transition>0:
+			draw_transition()
 		for p in particles:
 			var opacity = clampf(p.life*2.5,0,1)
 			draw_line(p.p,p.p-p.v*0.035,Color(p.c,opacity*0.6),2.0,true)
 			draw_circle(p.p,1.8,Color(p.c,opacity))
-		for e in enemies:
-			draw_enemy(e)
 		for b in bullets:
 			var c = GOLD if b.kind == "missile" else CYAN
 			var tail = b.p-b.v.normalized()*24
@@ -879,18 +1017,25 @@ func _draw() -> void:
 			draw_line(beam.a,beam.b,Color(beam.c,0.24),beam.width*3,true)
 			draw_line(beam.a,beam.b,beam.c,beam.width,true)
 			draw_line(beam.a,beam.b,Color.WHITE,1.5,true)
+		var ship_scale=1.0
+		if director.transition>0:
+			var t=director.TRANSITION_DURATION-director.transition
+			if t>=2.15 and t<4.45: ship_scale=1.0-smoothstep(0.0,1.0,(t-2.15)/2.30)
+			elif t>=4.45: ship_scale=smoothstep(0.0,1.0,(t-4.45)/1.35)
 		for i in range(drones):
-			var pos = drone_position(i)
-			draw_line(pos+Vector2(0,8),pos+Vector2(0,19),Color(CYAN,0.25),3)
-			ship(pos,7,PURPLE if i%3==0 else CYAN)
-		visuals.glow(self,player+Vector2(0,17),30,Color(CYAN,0.32))
-		if invuln <= 0 or int(world_time*14)%2 == 0:
+			var pos = player+(drone_position(i)-player)*ship_scale
+			draw_line(pos+Vector2(0,8)*ship_scale,pos+Vector2(0,19)*ship_scale,Color(CYAN,0.25*ship_scale),3)
+			if director.transition>0: draw_sprite("combat_drone",pos,25*ship_scale,Color(1,1,1,ship_scale))
+			else: ship(pos,7,PURPLE if i%3==0 else CYAN)
+		visuals.glow(self,player+Vector2(0,17)*ship_scale,maxf(0.1,30*ship_scale),Color(CYAN,0.32*ship_scale))
+		if director.transition>0: draw_sprite("player",player,56*ship_scale,Color(1,1,1,ship_scale))
+		elif invuln <= 0 or int(world_time*14)%2 == 0:
 			ship(player,20,CYAN)
 		if hostile.size()>0:
 			draw_circle(player,3,Color.WHITE)
-		if aegis > 0 and shield_charge <= 0:
+		if aegis > 0 and shield_charge <= 0 and director.transition<=0:
 			draw_arc(player,34,0,TAU,40,Color(CYAN,0.8),2.5,true)
-		if repair > 0:
+		if repair > 0 and director.transition<=0:
 			draw_sprite("replicator",player+Vector2(-39,24),29)
 		if invuln > 0:
 			draw_arc(player,29,0,TAU,36,Color(CYAN,0.48),2,true)
@@ -899,6 +1044,10 @@ func _draw() -> void:
 		visuals.overlay(self)
 		draw_set_transform(Vector2.ZERO)
 		visuals.damage_overlay(self,damage_flash,float(hp)/max_hp)
+		if director.transition>0:
+			var t=director.TRANSITION_DURATION-director.transition
+			var f=maxf(0,1.0-absf(t-4.45)/0.28)
+			draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.8,0.92,1,f*0.85))
 		if banner_time>0:
 			draw_rect(Rect2(10,125,460,43),Color(0.02,0.04,0.10,0.9))
 			centered(banner,153,19,GOLD)
@@ -928,7 +1077,7 @@ func _draw() -> void:
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
 			centered("Перетаскивай ядро — огонь автоматический",435,17)
-			centered("0.2.2 • BEYOND",810,15,Color("#85a6b8"))
+			centered("0.2.3 • HORIZONS",810,15,Color("#85a6b8"))
 			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
 			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
 		"over":

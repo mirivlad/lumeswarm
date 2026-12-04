@@ -65,7 +65,7 @@ func verify() -> void:
 	# Wave schedule, boss gating, all three biomes and wrap.
 	g.start_run()
 	g.fire_timer = 100
-	for sector in range(3):
+	for sector in range(5):
 		g.director.clock = 10
 		g.director.tick(g,0.01)
 		assert(g.director.phase==1)
@@ -74,14 +74,16 @@ func verify() -> void:
 		assert(g.director.phase==2)
 		g.director.clock = 56
 		g.director.tick(g,0.01)
-		assert(g.director.boss_active and g.enemies.size()==1)
-		assert(g.enemies[0].kind=="boss")
-		g.kill_enemy(0)
-		assert(not g.director.boss_active and g.director.sector==sector+1)
-		assert(g.director.biome()==(sector+1)%3)
-		assert(g.director.transition>0 and g.hostile.is_empty())
-		g.director.tick(g,4)
-	assert(g.director.bosses==3)
+		assert(g.director.boss_active and g.enemies.back().kind=="boss")
+		g.kill_enemy(g.enemies.size()-1)
+		assert(not g.director.boss_active and g.director.sector==sector)
+		assert(g.director.transition>0)
+		while g.director.transition>0: g.tick(1.0/60)
+		assert(g.director.sector==sector+1 and g.director.biome()==(sector+1)%5)
+		assert(g.director.transition<=0)
+		g.state="run"
+		g.enemies.clear()
+	assert(g.director.bosses==5)
 	# Simulate extended real director + firing + enemies, with an invulnerable test pilot.
 	g.start_run()
 	g.max_hp = 9999

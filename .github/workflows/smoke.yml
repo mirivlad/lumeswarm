@@ -41,3 +41,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/flight_022.gd 2>&1 | tee flight.log
           grep -q 'FLIGHT PASS' flight.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' flight.log; then exit 1; fi
+      - name: Horizons transition and elite regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/horizons_023.gd 2>&1 | tee horizons.log
+          grep -q 'HORIZONS PASS' horizons.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' horizons.log; then exit 1; fi
