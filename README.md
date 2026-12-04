@@ -21,3 +21,6 @@ godot --headless --path . -- --smoke
 Первая тестовая сборка: Android 7.0+, ARM64. Сборка выполняется Godot 4.7.2 и стандартным Android export template, без Gradle. Для подписи требуется отдельный постоянный ключ Lumeswarm; см. tools/build_android.sh. Музыка находится локально и включена в тестовую APK, но не распространяется как свободно лицензированные исходные ассеты.
 
 Визуальная часть: шесть подготовленных спрайтов (четыре используются в бою), процедурные туманности и потоки с параллаксом, звёзды, плазменные шлейфы, светящиеся снаряды, ударные волны и частицы. Это не финальная графика.
+
+### 0.1.1 Android packaging repair
+The standard Godot 4.7.2 exporter output has a duplicate provider authority and a missing themed icon resource. The build script repairs both before zipalign and signing; see `tools/fix_android_export.py`. The repaired package includes ARM64 and ARMv7. Run `tests/check_android_package.py APK /path/to/aapt2` for the soundtrack-included build.

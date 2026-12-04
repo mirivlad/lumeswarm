@@ -35,3 +35,10 @@
 - [x] Подписанная ARM64 APK; проверка подписи и содержимого
 - [x] Smoke-тест и графическая проверка меню/боя на Linux
 - [ ] Проверка на физическом Android-устройстве и обратная связь
+
+### 0.1.1 — Android installer compatibility
+- Stock Godot 4.7.2 exporter changed two ContentProvider authorities to the same value and removed a referenced themed-icon resource. Repair these before alignment/signing.
+- Build ARM64 and ARMv7, same signing identity, version code 2.
+- Check signatures, APK alignment, ZIP CRC, manifest authorities, icon resource and music.
+- Provide APK and ZIP containing the identical APK as alternate transport.
+- Physical phone installation still requires verification.

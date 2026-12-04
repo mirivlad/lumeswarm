@@ -477,7 +477,7 @@ func _draw() -> void:
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
 			centered("Перетаскивай ядро — огонь автоматический",435,17)
-			centered("0.1.0 • TEST FLIGHT",810,15,Color("#85a6b8"))
+			centered("0.1.1 • TEST FLIGHT",810,15,Color("#85a6b8"))
 			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
 			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
 		"over":
