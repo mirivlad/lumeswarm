@@ -25,4 +25,4 @@ Audio is not tracked in the public repo until redistribution rights are verified
 | 13_boss_iron.ogg | Heavy boss combat |
 | 14_boss_void.ogg | Anomalous boss combat |
 
-Original eight tracks remain supported; absent optional tracks fall back to existing cues. New tracks must be supplied before the expanded soundtrack is complete.
+Original eight tracks remain supported; absent optional tracks fall back to existing cues. All six supplied masters are present on the release build host, prepared with tools/prepare_music.py. Original MP3s are preserved locally and excluded from exports; all fourteen Ogg tracks are used.

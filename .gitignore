@@ -9,6 +9,7 @@ export_credentials.cfg
 /assets/music/*.ogg
 /assets/music/*.ogg.import
 /assets/music/*.mp3
+/assets/music/*.mp3.import
 /assets/music/*.wav
 /Lumeswarm_music_ogg.zip
 /Lumeswarm_sprites.zip

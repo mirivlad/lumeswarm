@@ -117,5 +117,7 @@
 - [x] Save deadline and migrate 0.3.3 snapshots without changing their gameplay RNG or existing boss HP.
 - [x] Soundtrack selection supports four additional combat tracks and two boss tracks with fallback to original audio.
 - [x] Regression tests for timing, hull, save migration, audio routing and previous mechanics.
-- [ ] Import six new user-supplied music tracks and verify the audio mix on actual hardware.
+- [x] Import six new user-supplied music tracks; verify all fourteen tracks and rotation with a large swarm.
+- [x] Custom 720×1280 boot splash replacing the Godot logo, composed from existing art.
+- [ ] Verify audio mix and native startup on actual hardware.
 - [ ] Publish platform packages.

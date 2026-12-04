@@ -71,7 +71,9 @@ func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_coun
 		return available_track(["pressure","storm","forge"][(biome+int(elapsed/90.0))%3],"pressure")
 	if drones >= 9:
 		if biome==0 and sector==0 and elapsed<90: return "power"
-		return available_track(["power","storm","crystal"][(biome+int(elapsed/90.0))%3],"power")
+		# A developed swarm should still hear the full combat soundtrack.
+		var powered=["power","storm","crystal","forge","abyss","nebula","gameplay","pressure"]
+		return available_track(powered[(biome+int(elapsed/90.0)+int(sector/20.0))%powered.size()],"power")
 	var palette=["gameplay","nebula","forge","crystal","abyss","forge","crystal","storm","forge","abyss","storm","crystal","nebula","gameplay","crystal","forge","nebula","storm","abyss","crystal"]
 	var id: String=palette[biome%palette.size()]
 	if sector>=20 and int(elapsed/90.0)%3==2: id=["gameplay","nebula","crystal","forge","abyss","storm"][sector%6]
