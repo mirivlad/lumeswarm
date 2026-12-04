@@ -27,3 +27,6 @@ The standard Godot 4.7.2 exporter output has a duplicate provider authority and 
 
 ### 0.2.0 — Beyond
 Three rotating sectors with different procedural backgrounds and enemy combinations. After 55 seconds in each sector a guardian boss appears; defeating it opens the next sector. Waves include a lull. Seven enemy archetypes, enemy projectile patterns and telegraphed sniper attacks. Twelve perks total, including five new weapons/support upgrades. Damage feedback has been strengthened and Android vibration enabled. Current specialized enemies share the existing sprite families; additional art, artifacts and persistent upgrade trees are future work.
+
+### Desktop test builds
+Portable Linux x86_64 and Windows x86_64 ZIP archives include the executable and embedded game resources/music. Extract the archive before launching. Use left mouse drag or arrow keys, Space to start/retry, Escape to pause. Build with `tools/build_desktop.sh` using the matching Godot export templates. Linux startup was tested under Xvfb; Windows runtime testing is pending.
