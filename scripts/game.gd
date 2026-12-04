@@ -241,6 +241,7 @@ func save_run() -> void:
 	if smoke or state not in ["run","paused","perk"] and not (state=="options" and options_return=="paused"): return
 	if hp<=0: return
 	var snapshot=run_store.capture(self)
+	snapshot["music"]=music.snapshot()
 	var err=run_store.write(snapshot)
 	if err==OK:
 		saved_run=snapshot
@@ -255,8 +256,7 @@ func continue_run() -> void:
 	autosave_clock=0
 	music.set_run_paused(false)
 	if not smoke:
-		var track="victory" if director.transition>0 else (music.boss_track(director.biome(),director.sector) if director.boss_active else music.select_combat(elapsed,hp,max_hp,drones,enemies.size(),director.biome(),director.sector))
-		music.play_track(track)
+		music.restore_playlist(saved_run.get("music",{}),director.boss_active)
 
 func new_run_request() -> void:
 	if saved_run.is_empty(): start_run()
@@ -627,9 +627,6 @@ func _process(delta: float) -> void:
 	world_time += minf(delta, 0.05)
 	if state == "run":
 		tick(minf(delta, 0.05))
-		if state == "run" and not smoke:
-			if not director.boss_active and director.transition <= 0:
-				music.update_combat(elapsed, hp, max_hp, drones, enemies.size(), director.biome(), director.sector)
 	if state in ["run","perk"]:
 		autosave_clock+=delta
 		if autosave_clock>=5.0: save_run()
@@ -654,10 +651,11 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
 		health=ceili(health*1.5*(1.0+maxf(0,director.sector-9)*0.025))
+	health=roundi(health*1.15)
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
-	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
+	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":(spec[2]+minf(35,director.sector*5))*1.15,"pace":1.15,"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
 
 func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
@@ -744,6 +742,7 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 
 func update_enemy(e: Dictionary,dt: float) -> void:
 	var kind: String = e.get("kind","scout")
+	var pace: float=e.get("pace",1.0)
 	e.age = float(e.get("age",0.0))+dt
 	e.hit = maxf(0,float(e.get("hit",0.0))-dt)
 	e.slow = maxf(0,float(e.get("slow",0.0))-dt)
@@ -752,10 +751,10 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 		e.retreat = true
 		e.warning = 0.0
 	if e.get("retreat",false):
-		e.motion = Vector2(sin(e.phase)*25,maxf(210.0,float(e.v)*1.5))
+		e.motion = Vector2(sin(e.phase)*25*pace,maxf(210.0*pace,float(e.v)*1.5))
 		e.p += e.motion*dt
 		return
-	var move = Vector2(sin(elapsed*2+e.phase)*48,e.v)
+	var move = Vector2(sin(elapsed*2+e.phase)*48*pace,e.v)
 	match kind:
 		"rammer":
 			if e.p.y > 105:
@@ -763,16 +762,16 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 				var aim: Vector2 = e.p.direction_to(player)
 				move = Vector2(clampf(aim.x,-0.65,0.65),maxf(0.45,aim.y)).normalized()*float(e.v)
 		"interceptor":
-			move = Vector2(float(e.get("side",1.0))*float(e.v),65+sin(e.age*3)*38)
+			move = Vector2(float(e.get("side",1.0))*float(e.v),(65+sin(e.age*3)*38)*pace)
 		"gunner","sniper","carrier","heavy":
-			move = Vector2(sin(e.age*1.6+e.phase)*55,float(e.v)*(0.30 if e.p.y>270 else 1.0))
+			move = Vector2(sin(e.age*1.6+e.phase)*55*pace,float(e.v)*(0.30 if e.p.y>270 else 1.0))
 		"boss":
-			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0,70.0,130.0][e.variant%5],0)
+			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0,70.0,130.0][e.variant%5]*pace,0)
 			if e.warning>0: move = Vector2.ZERO
 			e.guard=maxf(0,e.guard-dt)
 			if e.dash_wait>0:
 				e.dash_wait=maxf(0,e.dash_wait-dt)
-				move=Vector2(clampf((e.dash_x-e.p.x)*5,-280,280),0)
+				move=Vector2(clampf((e.dash_x-e.p.x)*5,-280,280)*pace,0)
 				if e.dash_wait<=0: e.dash_time=0.85
 			elif e.dash_time>0:
 				e.dash_time=maxf(0,e.dash_time-dt)
@@ -1471,9 +1470,7 @@ func _draw() -> void:
 					draw_rect(Rect2(20,103,440,9),Color("#35152f"))
 					draw_rect(Rect2(20,103,440*clampf(float(e.hp)/e.maxhp,0,1),9),RED)
 					break
-		if not director.boss_active and director.transition<=0:
-			var seconds=maxi(0,ceili(director.boss_at-director.clock))
-			text_at("До босса: %d:%02d" % [int(seconds/60.0),seconds%60],Vector2(16,70),12,CYAN)
+		text_at("Опыт: %d / %d"%[xp,threshold()],Vector2(16,70),12,CYAN)
 		draw_rect(Rect2(16,76,448,7),Color("#20374c"))
 		draw_rect(Rect2(16,76,448*clampf(float(xp)/threshold(),0,1),7),GOLD)
 		draw_rect(Rect2(418,14,52,55),Color("#223d55"))
@@ -1499,7 +1496,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.4.0 • EVOLUTION",810,15,Color("#85a6b8"))
+			centered("0.4.1 • FLOW",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)
@@ -1584,9 +1581,5 @@ func run_smoke() -> void:
 	assert(state == "over" and hp == 0)
 	start_run()
 	assert(drones == 3 and level == 1 and enemies.is_empty())
-	assert(music.select_combat(10, 5, 5, 3, 0) == "gameplay")
-	assert(music.select_combat(30, 5, 5, 10, 0) == "power")
-	assert(music.select_combat(30, 1, 5, 10, 0) == "pressure")
-	assert(music.select_combat(30, 5, 5, 3, 15) == "pressure")
 	print("SMOKE PASS: movement, simulation, bullet hit, pickup, perks, pause, death and restart")
 	get_tree().quit()

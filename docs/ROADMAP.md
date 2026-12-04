@@ -130,3 +130,11 @@
 - [x] Retain save schema and existing perk ranks; no retroactive relic grants.
 - [x] Automated progression through level 600, actual weapon effects and relic tests, synthetic late-sector combat and graphical checks.
 - [ ] Full manual late-game balance and real Android/Windows performance.
+
+### 0.4.1 — Flow
+- [x] Shuffled full-track playlists, no immediate repetitions, separate boss themes, equal-power end-of-track crossfades.
+- [x] Resume interrupted combat track after boss, save music position and queue, pause crossfade correctly.
+- [x] Hide boss countdown; show numeric XP.
+- [x] Increase new opponents' movement speed and hull by approximately 15%, retain attack telegraphs and saves.
+- [x] Regression checks for queue, actual audio playback transitions, boss resume and save lifecycle.
+- [ ] Subjective audio transition and balance evaluation on physical devices.

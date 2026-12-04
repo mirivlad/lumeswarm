@@ -103,3 +103,14 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/evolution_040.gd 2>&1 | tee evolution.log
           grep -q 'EVOLUTION PASS' evolution.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' evolution.log; then exit 1; fi
+      - name: Flow soundtrack integration (when full audio assets are available)
+        shell: bash
+        run: |
+          set -o pipefail
+          if [ "$(find assets/music -maxdepth 1 -name '*.ogg' | wc -l)" -ne 14 ]; then
+            echo "Full soundtrack not present in source-only checkout; test runs on release host."
+            exit 0
+          fi
+          timeout 45 /tmp/godot --headless --path . --script tests/flow_041.gd 2>&1 | tee flow.log
+          grep -q 'FLOW PASS' flow.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' flow.log; then exit 1; fi

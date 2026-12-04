@@ -99,7 +99,7 @@ func tick(game, dt: float) -> void:
 		boss_active=true
 		game.spawn_kind("boss",Vector2(240,-75))
 		game.announce("БОСС: "+game.BOSS_NAMES[biome()],2.0)
-		if not game.smoke: game.music.play_track(game.music.boss_track(biome(),sector))
+		if not game.smoke: game.music.begin_boss()
 		return
 	# Repeating wave schedule, independent of the sector deadline.
 	var next_phase=4
@@ -156,4 +156,4 @@ func boss_defeated(game, wreck: Dictionary) -> void:
 	death_variant=wreck.variant
 	entry_pos=game.player
 	game.begin_transition(wreck)
-	if not game.smoke: game.music.play_track("victory")
+	if not game.smoke: game.music.end_boss()

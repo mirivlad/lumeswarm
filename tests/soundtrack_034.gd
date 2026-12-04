@@ -14,13 +14,16 @@ func verify() -> void:
 		var stream=m.get_track(id)
 		assert(stream!=null,id)
 		assert(stream.get_length()>60,id)
-		assert(stream.loop==(id not in ["defeat","victory"]),id)
-	for sector in range(20,60):
-		for elapsed in [90,180,270,360,450,540,630,720]:
-			seen[m.select_combat(elapsed,6,6,10,5,sector%20,sector)]=true
+		assert(stream.loop==(id=="menu"),id)
+	for i in range(8):
+		var id=m.next_track("combat")
+		assert(id in m.COMBAT and not seen.has(id))
+		seen[id]=true
 	assert(seen.size()==8)
+	var last=m.last_combat
+	assert(m.next_track("combat")!=last)
 	var bosses={}
-	for biome in range(20): bosses[m.boss_track(biome,biome)]=true
+	for i in range(3): bosses[m.next_track("boss")]=true
 	assert(bosses.size()==3)
 	m.play_track("crystal")
 	assert(m.current=="crystal" and m.players[m.active].stream==m.streams.crystal)
@@ -30,5 +33,5 @@ func verify() -> void:
 	m.queue_free()
 	await process_frame
 	await create_timer(0.35).timeout
-	print("SOUNDTRACK PASS: 14 tracks, eight combat tracks reachable with a large swarm, three boss themes, custom boot splash")
+	print("SOUNDTRACK PASS: 14 tracks, eight shuffled combat tracks, three shuffled boss themes, custom boot splash")
 	quit()

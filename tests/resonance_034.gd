@@ -23,7 +23,7 @@ func verify() -> void:
 	assert(g.director.boss_active and g.enemies.size()==2)
 	var e=g.enemies.back()
 	var old_hp=int(ceil(g.ENEMY_DATA["boss"][0]*1.30))
-	assert(e.maxhp==ceili(old_hp*1.5))
+	assert(e.maxhp==roundi(ceili(old_hp*1.5)*1.15))
 	var snapshot=g.run_store.capture(g)
 	assert(snapshot.director.boss_at==g.director.boss_at)
 	var old=snapshot.duplicate(true)
