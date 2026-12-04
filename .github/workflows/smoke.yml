@@ -34,3 +34,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/balance_021.gd 2>&1 | tee balance.log
           grep -q 'BALANCE PASS' balance.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' balance.log; then exit 1; fi
+      - name: Flight routes and early combat
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/flight_022.gd 2>&1 | tee flight.log
+          grep -q 'FLIGHT PASS' flight.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' flight.log; then exit 1; fi

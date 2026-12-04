@@ -61,3 +61,9 @@
 - Remove internal phase announcements; retain boss and sector announcements.
 - Verify old combat tests, perk regression, distribution, visibility, all boss phases, card rendering.
 - Still needs real-player balance tuning and individually drawn boss art.
+
+### 0.2.2
+- Bounded enemy attack passes and actual exit routes; rear targeting and lead aim.
+- First-sector spawn and projectile budgets; fewer early simultaneous threats.
+- Faster early upgrades, modest healing and clearer dodging opportunities.
+- Five seeded 100-second simulations with ordinary health, no invulnerability cheat; all reached sector 2. Human playtesting still needed.

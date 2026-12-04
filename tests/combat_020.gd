@@ -59,7 +59,7 @@ func verify() -> void:
 	g.lightning_clock = 0
 	g.repair_clock = 20
 	g.special_weapons(0.016)
-	assert(g.hp==5)
+	assert(g.hp==g.max_hp)
 	assert(target.hp<hp0)
 	assert(g.bullets.any(func(b): return b.kind=="missile"))
 	# Wave schedule, boss gating, all three biomes and wrap.

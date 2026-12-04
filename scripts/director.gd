@@ -28,6 +28,13 @@ func reset() -> void:
 func biome() -> int:
 	return sector % 3
 
+# Fixed sector/phase budgets: never scale to the player's current build.
+func enemy_budget() -> int:
+	return [4,5,4,6,7,5][phase]+mini(sector,5)
+
+func projectile_budget() -> int:
+	return (25 if boss_active else [10,14,10,18,22,25][phase])+mini(sector*4,24)
+
 func tick(game, dt: float) -> void:
 	if transition > 0:
 		transition = maxf(0,transition-dt)
@@ -55,16 +62,22 @@ func tick(game, dt: float) -> void:
 	spawn_in -= dt
 	if spawn_in > 0:
 		return
+	if game.enemies.size()>=enemy_budget():
+		spawn_in=0.45
+		return
 	var pool = POOLS[biome()][phase]
+	if sector==0:
+		pool = [["scout"],["scout","gunner"],["scout"],["gunner","rammer","scout"],["gunner","heavy","interceptor","sniper"]][phase]
 	var kind: String = pool[game.rng.randi_range(0,pool.size()-1)]
 	var count = 1
-	if phase == 1: count = 3
-	elif phase == 3: count = 2
-	elif phase == 4: count = 2
+	if phase == 1 and sector>0: count = 2
+	elif phase == 3 and sector>0: count = 2
+	elif phase == 4 and sector>0: count = 2
 	var x = game.rng.randf_range(70,410)
+	count = mini(count,enemy_budget()-game.enemies.size())
 	for i in range(count):
 		game.spawn_kind(kind,Vector2(clampf(x+(i-(count-1)*0.5)*56,25,455),-35-i*27))
-	spawn_in = [0.85,1.35,1.55,0.82,0.72][phase] / (1.0+minf(sector*0.10,0.75))
+	spawn_in = [1.05,1.15,2.1,1.12,1.0][phase] / (1.0+minf(sector*0.045,0.40))
 
 func boss_defeated(game) -> void:
 	if not boss_active: return
@@ -77,7 +90,7 @@ func boss_defeated(game) -> void:
 	spawn_in = 0.7
 	game.hostile.clear()
 	game.enemies.clear()
-	game.hp = mini(game.max_hp,game.hp+1)
+	game.hp = mini(game.max_hp,game.hp+2)
 	game.announce("СЕКТОР %d • %s" % [sector+1,NAMES[biome()]],3.2)
 	game.visuals.pulse(game.player,Color("#ffe6a1"),330,1.15)
 	if not game.smoke:
