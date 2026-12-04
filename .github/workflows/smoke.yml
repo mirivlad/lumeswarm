@@ -59,10 +59,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          args=()
-          if sha256sum --check --status assets/sprites/bosses.sha256; then
-            args+=(--require-boss-art)
-          fi
+          sha256sum --check assets/sprites/bosses.sha256
+          args=(--require-boss-art)
           timeout 45 /tmp/godot --headless --path . --script tests/menu_031.gd -- "${args[@]}" 2>&1 | tee menu.log
           grep -q 'MENU PASS' menu.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' menu.log; then exit 1; fi
