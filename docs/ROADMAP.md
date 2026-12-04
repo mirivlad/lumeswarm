@@ -121,3 +121,12 @@
 - [x] Custom 720×1280 boot splash replacing the Godot logo, composed from existing art.
 - [ ] Verify audio mix and native startup on actual hardware.
 - Platform release packages: Android, Linux and Windows.
+
+### 0.4.0 — Evolution
+- [x] 48 perks, 8 repeatable masteries, 6 gold legendary evolutions, no designed level ceiling.
+- [x] Railgun and missile splash, electrical missile synergy, ice bursts, evolved nova/chain lightning/swarm.
+- [x] Twenty accumulating boss relics with reward notification.
+- [x] Sector-driven health and XP scaling, without adaptive scaling to the player's build.
+- [x] Retain save schema and existing perk ranks; no retroactive relic grants.
+- [x] Automated progression through level 600, actual weapon effects and relic tests, synthetic late-sector combat and graphical checks.
+- [ ] Full manual late-game balance and real Android/Windows performance.

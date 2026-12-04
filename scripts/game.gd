@@ -41,6 +41,7 @@ var death_fx_clock = 0.0
 var smoke_clouds: Array[Dictionary] = []
 const PORTAL_POS = Vector2(240,270)
 const TRAIT_COLORS = {"shielded":Color("#65b5ff"),"swift":Color("#ffbd64"),"burst":Color("#ed66ff")}
+const EVOLUTION=preload("res://scripts/evolution.gd")
 const PERK_RULES = preload("res://scripts/perks.gd")
 var perk_rules = PERK_RULES.new()
 var ranks: Dictionary = {}
@@ -62,39 +63,71 @@ func rank(id: String) -> int:
 func perk_rect(i: int) -> Rect2:
 	return Rect2(26,262+i*153,428,139)
 
+func relic_bonus(stat: String) -> float: return EVOLUTION.relic_bonus(self,stat)
+func power_factor(stat: String,master: String) -> float:
+	return EVOLUTION.mastery(rank(master))+EVOLUTION.mastery(rank("energy_mastery"))-1.0+relic_bonus(stat)
+func core_damage() -> int: return ceili((damage+1)*power_factor("core","core_mastery"))
+func drone_damage() -> int: return ceili((1+rank("drone_power"))*power_factor("swarm","swarm_mastery")*(1.35 if rank("swarm_evolution")>0 else 1.0))
+func storm_damage() -> int: return ceili((3+lightning*2)*power_factor("storm","storm_mastery")*(1.5 if rank("storm_evolution")>0 else 1.0))
+func nova_damage() -> int: return ceili(rank("pulse")*8*power_factor("nova","nova_mastery")*(1.7 if rank("nova_evolution")>0 else 1.0))
+func nova_radius() -> float: return 130+rank("pulse_range")*25+(45 if rank("nova_evolution")>0 else 0)
+func rail_damage() -> int: return ceili((14+rank("rail")*9+rank("rail_power")*9)*power_factor("rail","core_mastery")*(1.6 if rank("rail_evolution")>0 else 1.0))
+func rail_interval() -> float: return maxf(1.5,4.6-rank("rail_rate")*0.65)
+func repair_amount() -> int: return 1+rank("repair_boost")+rank("repair_mastery")+int(relic_bonus("repair"))
+func shield_interval() -> float: return maxf(4.0,(19.0-aegis*3.0-rank("shield_cycle")*1.5)/(1.0+relic_bonus("shield")))
 func preview(id: String) -> Array:
 	var n = rank(id)
 	match id:
 		"drones": return ["Боевые дроны: %d → %d" % [drones,drones+1],"Каждый стреляет самостоятельно"]
 		"fire": return ["Ядро: %.2f → %.2f с/выстрел" % [interval,interval*0.88],"Чаще стреляет только ядро"]
-		"damage": return ["Урон ядра: %d → %d" % [damage+1,damage+2],"Усиливает основные и доп. снаряды"]
+		"damage": return ["Урон ядра: %d → %d" % [core_damage(),ceili((damage+2)*power_factor("core","core_mastery"))],"Усиливает основные и доп. снаряды"]
 		"shield": return ["Макс. корпус: %d → %d" % [max_hp,max_hp+1],"Восстанавливает 2 единицы корпуса"]
 		"magnet": return ["Радиус: %d → %d" % [int(magnet),int(magnet+35)],"Притягивает кристаллы издалека"]
 		"speed": return ["Скорость: %d → %d" % [int(speed),int(speed+35)],"Быстрее перемещает корабль"]
-		"drone_power": return ["Урон дрона: %d → %d" % [n+1,n+2],"Усиливает только боевые дроны"]
+		"drone_power": return ["Урон дрона: %d → %d" % [drone_damage(),ceili((n+2)*power_factor("swarm","swarm_mastery")*(1.35 if rank("swarm_evolution")>0 else 1.0))],"Усиливает только боевые дроны"]
 		"drone_rate": return ["Дроны: %.2f → %.2f с/залп" % [drone_interval(n),drone_interval(n+1)],"Чаще стреляет весь рой"]
 		"recovery": return ["Неуязвимость: %.2f → %.2f с" % [1.35+n*0.2,1.55+n*0.2],"После полученного урона"]
 		"collector": return ["Опыт: +%d%% → +%d%%" % [n*10,(n+1)*10],"Больше опыта из кристаллов"]
 		"chain": return ["Снаряды ядра: %d → %d" % [chain+1,chain+2],"Расширяет веер выстрелов"]
 		"missiles": return ["Ракет за залп: %d → %d" % [missiles,missiles+1],"Наведение, урон %d, каждые %.2f с" % [missile_damage(),missile_interval(rank("missile_rate"))]]
-		"lightning": return ["Целей в цепи: %d → %d" % [0 if n==0 else n+1,n+2],"Урон за цель: %d → %d" % [0 if n==0 else 3+n*2,5+n*2]]
+		"lightning": return ["Целей в цепи: %d → %d" % [0 if n==0 else n+1+2*rank("storm_evolution"),n+2+2*rank("storm_evolution")],"Урон за цель: %d → %d" % [0 if n==0 else storm_damage(),ceili((5+n*2)*power_factor("storm","storm_mastery")*(1.5 if rank("storm_evolution")>0 else 1.0))]]
 		"piercing": return ["Целей на снаряд: %d → %d" % [piercing+1,piercing+2],"Плазма пробивает ещё одного врага"]
 		"repair": return ["Лечение +1: %s → %d с" % ["нет" if n==0 else str(18-n*3),15-n*3],"Ремонтирует корпус автоматически"]
-		"missile_damage": return ["Урон ракеты: %d → %d" % [missile_damage(),missile_damage()+3],"Усиливает каждую ракету"]
+		"missile_damage": return ["Урон ракеты: %d → %d" % [missile_damage(),ceili((8+rank("missile_damage")*3)*power_factor("missile","missile_mastery"))],"Усиливает каждую ракету"]
 		"missile_rate": return ["Ракеты: %.2f → %.2f с/залп" % [missile_interval(n),missile_interval(n+1)],"Сокращает паузу между залпами"]
 		"lightning_range": return ["Дальность цепи: %d → %d" % [180+n*45,225+n*45],"Радиус поиска следующей цели"]
 		"lightning_rate": return ["Разряды: %.2f → %.2f с" % [lightning_interval(n),lightning_interval(n+1)],"Сокращает паузу между разрядами"]
 		"cryo": return ["Замедление: %d%% → %d%%" % [n*15,(n+1)*15],"Попадание плазмы замедляет на 1 с"]
 		"aegis": return ["Перезарядка щита: %s → %d с" % ["нет" if n==0 else str(19-n*3),16-n*3],"Поглощает один удар целиком"]
-		"pulse": return ["Урон импульса: %d → %d" % [n*8,(n+1)*8],"Каждые 5 с, радиус 130"]
+		"pulse": return ["Урон импульса: %d → %d" % [nova_damage(),ceili((n+1)*8*power_factor("nova","nova_mastery")*(1.7 if rank("nova_evolution")>0 else 1.0))],"Радиус: %d, интервал %.1f с"%[int(nova_radius()),3.8 if rank("nova_evolution")>0 else 5.0]]
 		"orbit": return ["Перехват: %s → %.1f с" % ["нет" if n==0 else "%.1f"%(3.0-n*0.5),2.5-n*0.5],"Сбивает ближайший вражеский снаряд"]
 		"armor": return ["Макс. корпус: %d → %d" % [max_hp,max_hp+2],"Восстанавливает 2 ед. корпуса"]
+		"core_mastery","swarm_mastery","missile_mastery","storm_mastery","nova_mastery","energy_mastery":
+			return ["Мастерство: ×%.2f → ×%.2f" % [EVOLUTION.mastery(n),EVOLUTION.mastery(n+1)],"Все виды оружия" if id=="energy_mastery" else "Бесконечное усиление оружия"]
+		"hull_mastery": return ["Макс. корпус: %d → %d"%[max_hp,max_hp+2],"Восстанавливает 2 ед. корпуса"]
+		"repair_mastery": return ["Ремонт: %d → %d"%[repair_amount(),repair_amount()+1],"Больше корпуса за цикл"]
+		"rail": return ["Рельсотрон: ранг %d → %d"%[n,n+1],"Автонаведение, луч пробивает цели"]
+		"rail_power": return ["Урон луча: %d → %d"%[rail_damage(),ceili((23+rank("rail")*9+rank("rail_power")*9)*power_factor("rail","core_mastery")*(1.6 if rank("rail_evolution")>0 else 1.0))],"Усиливает каждый импульс"]
+		"rail_rate": return ["Интервал: %.2f → %.2f с"%[rail_interval(),maxf(1.5,rail_interval()-0.65)],"Более частые импульсы"]
+		"blast": return ["Радиус: %d → %d"%[0 if n==0 else 35+n*12,47+n*12],"Ракеты наносят урон по площади"]
+		"pulse_range": return ["Радиус: %d → %d"%[int(nova_radius()),int(nova_radius()+25)],"Нова охватывает больше врагов"]
+		"frost_time": return ["Заморозка: %.1f → %.1f с"%[1+n*0.5,1.5+n*0.5],"Дольше замедляет врагов"]
+		"shield_cycle": return ["Перезарядка Эгиды: -1,5 с","Чаще поглощает удар"]
+		"repair_boost": return ["Ремонт: %d → %d"%[repair_amount(),repair_amount()+1],"Лечение за каждый цикл"]
+		"intercept_range": return ["Радиус: %d → %d"%[100+n*25,125+n*25],"Расширяет перехват снарядов"]
+		"focus": return ["Урон дронов по боссу: +%d%%"%[(n+1)*10],"Усиливает прицельный огонь"]
+		"arc_missile": return ["Ракета порождает молнию","Разряд поражает соседнего врага"]
+		"ice_burst": return ["Гибель замороженного врага","Вызывает ледяной взрыв"]
+		"rail_evolution": return ["Рельсотрон: +60% урона","Луч пробивает более широкую зону"]
+		"storm_evolution": return ["Молния: +50% урона","Две дополнительные цели"]
+		"nova_evolution": return ["Нова: +70% урона","Радиус +45, быстрые импульсы"]
+		"swarm_evolution": return ["Дроны: +35% урона","Распределяют огонь по целям"]
 	return ["",""]
 
 func drone_interval(n: int) -> float: return 0.68*pow(0.88,n)
 func missile_interval(n: int) -> float: return 2.4*pow(0.84,n)
 func lightning_interval(n: int) -> float: return 2.5*pow(0.85,n)
-func missile_damage() -> int: return 5+rank("missile_damage")*3
+func missile_damage() -> int: return ceili((5+rank("missile_damage")*3)*power_factor("missile","missile_mastery"))
 
 var rng = RandomNumberGenerator.new()
 var font = ThemeDB.fallback_font
@@ -324,10 +357,9 @@ func offer_perks() -> void:
 
 func apply_perk(id: String) -> void:
 	var spec: Array = []
-	for row in PERK_RULES.DATA:
+	for row in PERK_RULES.ALL:
 		if row[0]==id: spec=row
-	if spec.is_empty() or rank(id)>=spec[3]: return
-	if spec[4]!="" and rank(spec[4])==0: return
+	if spec.is_empty() or not perk_rules.eligible(self,spec): return
 	ranks[id] = rank(id)+1
 	match id:
 		"drones": drones += 1
@@ -336,7 +368,7 @@ func apply_perk(id: String) -> void:
 		"shield":
 			max_hp += 1
 			hp = mini(max_hp,hp+2)
-		"armor":
+		"armor","hull_mastery":
 			max_hp += 2
 			hp = mini(max_hp,hp+2)
 		"magnet": magnet += 35
@@ -617,11 +649,11 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if enemies.size() >= LIMIT_ENEMIES: return
 	enemy_serial += 1
 	var spec = ENEMY_DATA[kind]
-	var scale_hp = 1.0 + mini(director.sector,5)*0.38 + maxf(0,director.sector-5)*0.12 + director.phase*0.06
+	var scale_hp = EVOLUTION.enemy_scale(director.sector,director.phase)
 	var health = int(ceil(spec[0]*scale_hp))
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
-		health=int(ceil(health*1.5))
+		health=ceili(health*1.5*(1.0+maxf(0,director.sector-9)*0.025))
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
@@ -643,7 +675,7 @@ func spread(pos: Vector2, direction: Vector2, n: int, angle: float, velocity: fl
 func hurt_player(amount: int = 1) -> void:
 	if invuln > 0 or state != "run": return
 	if aegis > 0 and shield_charge <= 0:
-		shield_charge = 19.0 - aegis*3.0
+		shield_charge = shield_interval()
 		invuln = 0.45
 		visuals.pulse(player,CYAN,105,0.6)
 		sound("confirm")
@@ -664,7 +696,7 @@ func hurt_player(amount: int = 1) -> void:
 	if hp == 0: finish_run()
 
 func can_hit(e: Dictionary) -> bool:
-	return e.p.y >= 108+float(e.r)*0.35 and e.p.y < SIZE.y and e.p.x>=0 and e.p.x<=480 and (e.get("kind","scout")!="boss" or e.p.y>=180)
+	return int(e.get("hp",1))>0 and e.p.y >= 108+float(e.r)*0.35 and e.p.y < SIZE.y and e.p.x>=0 and e.p.x<=480 and (e.get("kind","scout")!="boss" or e.p.y>=180)
 
 func damage_enemy(e: Dictionary, amount: int) -> void:
 	if not can_hit(e): return
@@ -798,13 +830,19 @@ func kill_enemy(index: int) -> void:
 	earned += value
 	sound("explosion")
 	if kind == "boss":
-		xp += value
+		xp += ceili(value*EVOLUTION.xp_scale(director.sector))
+		if director.boss_active:
+			EVOLUTION.award(self,e.variant)
+			if EVOLUTION.RELICS[e.variant][1]=="hull":
+				max_hp+=2
+				hp=mini(max_hp,hp+2)
 		burst(e.p,GOLD,85)
 		visuals.impact.add("explosion",e.p,150,GOLD,1.2)
 		visuals.pulse(e.p,GOLD,300,1.2)
 		director.boss_defeated(self,e)
 	else:
 		director.record_kill()
+		if rank("ice_burst")>0 and float(e.get("slow",0))>0: secondary_burst(e.p,82,core_damage(),e.get("id",-1),Color("#8ce5ff"))
 		pickups.append({"p":e.p,"value":value})
 		burst(e.p,ENEMY_COLORS[kind],24 if e.heavy else 15)
 		visuals.impact.add("explosion",e.p,60 if e.heavy else 35,Color("#ffb06a"),0.72 if e.heavy else 0.55)
@@ -827,7 +865,7 @@ func special_weapons(dt: float) -> void:
 		if repair_clock >= 18.0-repair*3.0:
 			repair_clock = 0
 			if hp < max_hp:
-				hp += 1
+				hp = mini(max_hp,hp+repair_amount())
 				visuals.pulse(player,Color("#80ff9f"),72,0.5)
 	missile_clock -= dt
 	if missiles > 0 and missile_clock<=0:
@@ -839,7 +877,7 @@ func special_weapons(dt: float) -> void:
 		lightning_clock = lightning_interval(rank("lightning_rate"))
 		var origin = player
 		var visited: Array = []
-		for i in range(lightning+1):
+		for i in range(lightning+1+2*rank("storm_evolution")):
 			var chosen = -1
 			var dist = pow(180+rank("lightning_range")*45,2)
 			for j in range(enemies.size()):
@@ -856,24 +894,24 @@ func special_weapons(dt: float) -> void:
 			if i==0: sound("electric")
 			origin = e.p
 			visited.append(e)
-			damage_enemy(e,3+lightning*2)
+			damage_enemy(e,storm_damage())
 			if e.hp <= 0: kill_enemy(chosen)
 			if director.transition>0: return
 	pulse_clock -= dt
 	if rank("pulse")>0 and pulse_clock<=0:
-		pulse_clock = 5.0
-		visuals.pulse(player,GOLD,130,0.55)
+		pulse_clock = 3.8 if rank("nova_evolution")>0 else 5.0
+		visuals.pulse(player,GOLD,nova_radius(),0.55)
 		for j in range(enemies.size()-1,-1,-1):
 			if j>=enemies.size(): continue
 			var e = enemies[j]
-			if e.p.distance_to(player)<=130:
-				damage_enemy(e,rank("pulse")*8)
+			if e.p.distance_to(player)<=nova_radius():
+				damage_enemy(e,nova_damage())
 				if e.hp<=0: kill_enemy(j)
 				if director.transition>0: return
 	orbit_clock -= dt
 	if rank("orbit")>0 and orbit_clock<=0:
 		var best_ = -1
-		var dist = 100.0*100.0
+		var dist = pow(100.0+rank("intercept_range")*25,2)
 		for j in range(hostile.size()):
 			var d = player.distance_squared_to(hostile[j].p)
 			if d<dist:
@@ -884,25 +922,85 @@ func special_weapons(dt: float) -> void:
 			hostile.remove_at(best_)
 			orbit_clock=3.0-rank("orbit")*0.5
 
+func rail_fire() -> void:
+	var e=nearest_enemy(player)
+	if e.is_empty(): return
+	var endpoint=player+player.direction_to(e.p)*1000.0
+	beams.append({"a":player,"b":endpoint,"life":0.44,"duration":0.44,"c":Color("#ffdf92"),"width":8.0,"kind":"laser"})
+	sound("electric")
+	var width=22 if rank("rail_evolution")>0 else 9
+	for j in range(enemies.size()-1,-1,-1):
+		var other=enemies[j]
+		if can_hit(other) and Geometry2D.get_closest_point_to_segment(other.p,player,endpoint).distance_to(other.p)<=other.r+width:
+			damage_enemy(other,rail_damage())
+			if other.hp<=0: kill_enemy(j)
+			if director.transition>0: return
+
+# Secondary effects mark damage without mutating an enclosing collision iteration.
+func secondary_burst(pos: Vector2,radius: float,amount: int,except_id: int,c: Color) -> void:
+	visuals.impact.add("explosion",pos,radius,c,0.52)
+	for other in enemies:
+		if other.get("id",-1)==except_id or other.hp<=0 or not can_hit(other): continue
+		if other.p.distance_to(pos)<=radius: damage_enemy(other,amount)
+
+func missile_secondary(e: Dictionary,b: Dictionary) -> void:
+	if rank("blast")>0:
+		secondary_burst(e.p,35+rank("blast")*12,maxi(1,ceili(b.damage*0.45)),e.get("id",-1),GOLD)
+	if rank("arc_missile")>0:
+		var chosen: Dictionary={}
+		var dist=pow(180.0+rank("lightning_range")*45,2)
+		for other in enemies:
+			if other==e or other.hp<=0 or not can_hit(other): continue
+			var d=e.p.distance_squared_to(other.p)
+			if d<dist:
+				dist=d
+				chosen=other
+		if not chosen.is_empty():
+			beams.append({"a":e.p,"b":chosen.p,"life":0.62,"duration":0.62,"c":Color("#a3aaff"),"width":3.0,"kind":"electric","seed":float(e.get("id",0))})
+			damage_enemy(chosen,storm_damage())
+			sound("electric")
+
+func reap_dead() -> void:
+	# Bounded cascade: each pass removes at least one enemy or exits.
+	if director.transition>0: return
+	for pass_ in range(LIMIT_ENEMIES):
+		var removed=false
+		for j in range(enemies.size()-1,-1,-1):
+			if enemies[j].hp<=0:
+				kill_enemy(j)
+				removed=true
+				if director.transition>0: return
+		if not removed: return
+
 func fire() -> void:
 	sound("shot")
-	shoot(player-Vector2(0,18),Vector2.UP,damage+1)
+	shoot(player-Vector2(0,18),Vector2.UP,core_damage())
 	for i in range(chain):
-		shoot(player,Vector2.UP.rotated((i/2.0+1)*0.17*(1 if i%2==0 else -1)),damage+1)
+		shoot(player,Vector2.UP.rotated((i/2.0+1)*0.17*(1 if i%2==0 else -1)),core_damage())
 
 func fire_drones() -> void:
 	for i in range(drones):
 		var pos = drone_position(i)
 		var aim = Vector2.UP
 		var distance = INF
+		var candidates=[]
+		var chosen: Dictionary={}
 		for e in enemies:
 			if not can_hit(e): continue
 			var d = pos.distance_squared_to(e.p)
+			if rank("swarm_evolution")>0: candidates.append({"e":e,"d":d})
 			if d<distance:
 				distance=d
+				chosen=e
 				var velocity: Vector2 = e.get("motion",Vector2.ZERO)
 				aim=pos.direction_to(e.p+velocity*minf(0.65,sqrt(d)/690.0))
-		shoot(pos,aim,1+rank("drone_power"))
+		if not candidates.is_empty():
+			candidates.sort_custom(func(a,b):return a.d<b.d)
+			chosen=candidates[i%mini(3,candidates.size())].e
+			aim=pos.direction_to(chosen.p+chosen.get("motion",Vector2.ZERO)*minf(0.65,pos.distance_to(chosen.p)/690.0))
+		var before=bullets.size()
+		shoot(pos,aim,drone_damage())
+		if bullets.size()>before: bullets.back().drone=true
 
 func burst(pos: Vector2, color: Color, count: int) -> void:
 	if count >= 12:
@@ -941,7 +1039,7 @@ func transition_step(dt: float,t: float) -> void:
 		bullets[i].p+=bullets[i].v*dt
 		if not Rect2(-100,-100,680,1054).has_point(bullets[i].p): bullets.remove_at(i)
 	for item in pickups:
-		xp+=item.value
+		xp+=ceili(item.value*EVOLUTION.xp_scale(director.sector))
 	pickups.clear()
 	if t<1.9:
 		death_fx_clock-=dt
@@ -991,8 +1089,9 @@ func tick(dt: float) -> void:
 	damage_flash = maxf(0,damage_flash-dt)
 	banner_time = maxf(0,banner_time-dt)
 	var keyboard = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	if keyboard.length_squared() > 0: target = clamp_position(player+keyboard*speed*dt)
-	player = player.move_toward(target,speed*dt)
+	var move_speed=speed*(1.0+minf(0.5,relic_bonus("speed")))
+	if keyboard.length_squared() > 0: target = clamp_position(player+keyboard*move_speed*dt)
+	player = player.move_toward(target,move_speed*dt)
 	boss_mechanics.advance(self,dt)
 	if state!="run": return
 	# spawn_timer remains a test-only freeze hook.
@@ -1006,6 +1105,12 @@ func tick(dt: float) -> void:
 		fire_drones()
 		drone_clock += drone_interval(rank("drone_rate"))
 	special_weapons(dt)
+	if rank("rail")>0 and director.transition<=0:
+		weapon_clock-=dt
+		if weapon_clock<=0:
+			weapon_clock=rail_interval()
+			rail_fire()
+	reap_dead()
 	if director.transition>0: return
 	if state != "run": return
 	for i in range(enemies.size()-1,-1,-1):
@@ -1048,8 +1153,11 @@ func tick(dt: float) -> void:
 			var e = enemies[j]
 			if e.get("id",-1) in b.hit_ids or not can_hit(e): continue
 			if Geometry2D.get_closest_point_to_segment(e.p,b.prev,b.p).distance_to(e.p)<=e.r+3:
-				damage_enemy(e,b.damage)
-				if b.kind=="plasma" and rank("cryo")>0: e.slow=1.0
+				var amount: int=b.damage
+				if b.get("drone",false) and e.get("kind","")=="boss": amount=ceili(amount*(1.0+rank("focus")*0.10+relic_bonus("focus")))
+				damage_enemy(e,amount)
+				if b.kind=="plasma" and rank("cryo")>0: e.slow=(1.0+rank("frost_time")*0.5)*(1.0+relic_bonus("frost"))
+				if b.kind=="missile": missile_secondary(e,b)
 				sound("hit")
 				burst(b.p,CYAN,3)
 				b.hit_ids.append(e.get("id",-1))
@@ -1059,13 +1167,15 @@ func tick(dt: float) -> void:
 				break
 		if hit or b.p.y < -50 or b.p.y>900 or b.p.x < -50 or b.p.x>530: bullets.remove_at(i)
 		if director.transition>0: return
+	reap_dead()
+	if director.transition>0: return
 	for i in range(pickups.size()-1,-1,-1):
 		var item = pickups[i]
 		item.age = float(item.get("age",0.0))+dt
 		item.p += Vector2(0,70)*dt
-		if player.distance_to(item.p)<magnet or item.age>2.0: item.p = item.p.move_toward(player,420*dt)
+		if player.distance_to(item.p)<magnet*(1.0+relic_bonus("magnet")) or item.age>2.0: item.p = item.p.move_toward(player,420*dt)
 		if player.distance_to(item.p)<24:
-			xp_fraction += item.value*rank("collector")*0.1
+			xp_fraction += item.value*(EVOLUTION.xp_scale(director.sector)*(1.0+rank("collector")*0.1+relic_bonus("xp"))-1.0)
 			xp += item.value+int(xp_fraction)
 			xp_fraction -= int(xp_fraction)
 			sound("pickup")
@@ -1340,6 +1450,11 @@ func _draw() -> void:
 			var t=director.TRANSITION_DURATION-director.transition
 			var f=maxf(0,1.0-absf(t-4.45)/0.28)
 			draw_rect(Rect2(Vector2.ZERO,SIZE),Color(0.8,0.92,1,f*0.85))
+			if not wreck.is_empty() and t>=0.65 and t<4.4:
+				draw_rect(Rect2(18,112,444,62),Color(0.05,0.08,0.13,0.95))
+				draw_rect(Rect2(18,112,444,62),GOLD,false,1.5)
+				centered("АРТЕФАКТ • "+EVOLUTION.RELICS[director.death_variant][0],136,17,GOLD)
+				centered(EVOLUTION.description(director.death_variant),158,14,CYAN)
 		if banner_time>0:
 			draw_rect(Rect2(10,125,460,43),Color(0.02,0.04,0.10,0.9))
 			centered(banner,153,19,GOLD)
@@ -1384,7 +1499,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.3.4 • RESONANCE",810,15,Color("#85a6b8"))
+			centered("0.4.0 • EVOLUTION",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)
@@ -1413,11 +1528,18 @@ func _draw() -> void:
 				var tier: int = perk.tier
 				draw_rect(rect,PERK_RULES.BG[tier])
 				draw_rect(rect,PERK_RULES.EDGE[tier],false,2.0)
-				text_at("%s   •   %d/%d → %d/%d" % [PERK_RULES.LABELS[tier],rank(perk.id),perk.max,rank(perk.id)+1,perk.max],rect.position+Vector2(16,25),14,PERK_RULES.EDGE[tier])
-				text_at(perk.title,rect.position+Vector2(16,57),24,Color.WHITE)
+				var label="%s • %d → %d (∞)"%[PERK_RULES.LABELS[tier],rank(perk.id),rank(perk.id)+1] if perk.max==0 else "%s • %d/%d → %d/%d"%[PERK_RULES.LABELS[tier],rank(perk.id),perk.max,rank(perk.id)+1,perk.max]
+				text_at(label,rect.position+Vector2(16,25),14,PERK_RULES.EDGE[tier])
+				var title_size=24
+				while font.get_string_size(perk.title,HORIZONTAL_ALIGNMENT_LEFT,-1,title_size).x>396 and title_size>14: title_size-=1
+				text_at(perk.title,rect.position+Vector2(16,57),title_size,Color.WHITE)
 				var lines = preview(perk.id)
-				text_at(lines[0],rect.position+Vector2(16,91),18,Color.WHITE)
-				text_at(lines[1],rect.position+Vector2(16,119),16,PERK_RULES.EDGE[tier])
+				var first_size=18
+				while font.get_string_size(lines[0],HORIZONTAL_ALIGNMENT_LEFT,-1,first_size).x>396 and first_size>12: first_size-=1
+				var second_size=16
+				while font.get_string_size(lines[1],HORIZONTAL_ALIGNMENT_LEFT,-1,second_size).x>396 and second_size>12: second_size-=1
+				text_at(lines[0],rect.position+Vector2(16,91),first_size,Color.WHITE)
+				text_at(lines[1],rect.position+Vector2(16,119),second_size,PERK_RULES.EDGE[tier])
 
 
 func run_smoke() -> void:

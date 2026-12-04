@@ -96,3 +96,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/resonance_034.gd 2>&1 | tee resonance.log
           grep -q 'RESONANCE PASS' resonance.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' resonance.log; then exit 1; fi
+      - name: Evolution progression regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/evolution_040.gd 2>&1 | tee evolution.log
+          grep -q 'EVOLUTION PASS' evolution.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' evolution.log; then exit 1; fi

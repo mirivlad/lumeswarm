@@ -32,7 +32,7 @@ func verify() -> void:
 		assert(g.rank(spec[0])==spec[3])
 		g.apply_perk(spec[0])
 		assert(g.rank(spec[0])==spec[3])
-	assert(g.perk_rules.offer(g,g.rng).is_empty())
+	assert(not g.perk_rules.offer(g,g.rng).is_empty())
 	g.start_run()
 	assert(g.ranks.is_empty())
 	# Core damage and rate no longer multiply drone DPS.
