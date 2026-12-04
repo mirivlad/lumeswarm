@@ -9,6 +9,12 @@ const TRACKS = {
 	"boss": "06_boss",
 	"defeat": "07_defeat",
 	"victory": "08_victory",
+	"crystal": "09_crystal",
+	"forge": "10_forge",
+	"abyss": "11_abyss",
+	"storm": "12_storm",
+	"boss_iron": "13_boss_iron",
+	"boss_void": "14_boss_void",
 }
 const FADE_SECONDS = 1.25
 const SILENT_DB = -60.0
@@ -48,20 +54,33 @@ func get_track(id: String) -> AudioStream:
 	streams[id] = stream
 	return stream
 
-func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0) -> String:
+func available_track(id: String, fallback: String) -> String:
+	return id if get_track(id)!=null else fallback
+
+func boss_track(biome: int,sector: int=0) -> String:
+	var id=["boss","boss_iron","boss_void"][(biome+int(sector/20.0))%3]
+	return id if get_track(id)!=null else "boss"
+
+func select_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0, sector: int = 0) -> String:
 	# Pressure has priority. Hysteresis prevents rapid switching near thresholds.
 	var pressured = hp <= maxi(1, int(max_hp * 0.4)) or enemy_count >= 13
 	if current == "pressure":
 		pressured = hp <= maxi(1, int(max_hp * 0.6)) or enemy_count >= 8
 	if pressured:
-		return "pressure"
+		if biome==0 and sector==0: return "pressure"
+		return available_track(["pressure","storm","forge"][(biome+int(elapsed/90.0))%3],"pressure")
 	if drones >= 9:
-		return "power"
-	return "nebula" if biome == 1 else "gameplay"
+		if biome==0 and sector==0 and elapsed<90: return "power"
+		return available_track(["power","storm","crystal"][(biome+int(elapsed/90.0))%3],"power")
+	var palette=["gameplay","nebula","forge","crystal","abyss","forge","crystal","storm","forge","abyss","storm","crystal","nebula","gameplay","crystal","forge","nebula","storm","abyss","crystal"]
+	var id: String=palette[biome%palette.size()]
+	if sector>=20 and int(elapsed/90.0)%3==2: id=["gameplay","nebula","crystal","forge","abyss","storm"][sector%6]
+	return available_track(id,"nebula" if biome==1 else "gameplay")
 
-func update_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0) -> void:
-	var desired = select_combat(elapsed, hp, max_hp, drones, enemy_count, biome)
-	if current in ["boss","victory"]:
+func update_combat(elapsed: float, hp: int, max_hp: int, drones: int, enemy_count: int, biome: int = 0, sector: int = 0) -> void:
+	var desired = select_combat(elapsed, hp, max_hp, drones, enemy_count, biome,sector)
+	if get_track(desired)==null: desired="gameplay"
+	if current in ["boss","boss_iron","boss_void","victory"]:
 		combat_changed_at = -100.0
 	if desired == current or elapsed - combat_changed_at < HOLD_SECONDS:
 		return

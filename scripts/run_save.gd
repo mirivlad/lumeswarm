@@ -3,7 +3,7 @@ extends RefCounted
 const SCHEMA=1
 const FIELDS=["player","elapsed","world_time","spawn_timer","fire_timer","invuln","hp","max_hp","drones","damage","interval","speed","magnet","chain","xp","level","kills","earned","ranks","drone_clock","missile_clock","lightning_clock","pulse_clock","orbit_clock","xp_fraction","missiles","lightning","piercing","aegis","shield_charge","repair","repair_clock","weapon_clock","enemy_serial","wreck","death_fx_clock","damage_flash","banner","banner_time","shake","flash","choices"]
 const ARRAYS=["enemies","hostile","bullets","pickups","particles","beams","smoke_clouds"]
-const DIRECTOR=["sector","sector_kills","quota","clock","phase","spawn_in","boss_active","transition","bosses","switched","death_pos","death_variant","entry_pos"]
+const DIRECTOR=["sector","sector_kills","quota","clock","boss_at","phase","spawn_in","boss_active","transition","bosses","switched","death_pos","death_variant","entry_pos"]
 var path="user://run.save"
 
 func capture(g) -> Dictionary:
@@ -20,7 +20,7 @@ func valid(d: Variant) -> bool:
 	for key in FIELDS+ARRAYS:
 		if not d.game.has(key): return false
 	for key in DIRECTOR:
-		if not d.director.has(key): return false
+		if not d.director.has(key) and key!="boss_at": return false
 	for key in ARRAYS+["choices"]:
 		if not d.game[key] is Array: return false
 		for item in d.game[key]:
@@ -32,6 +32,7 @@ func valid(d: Variant) -> bool:
 	if d.state=="perk" and d.game.choices.is_empty(): return false
 	for key in ["sector","sector_kills","quota","phase","bosses"]:
 		if not d.director[key] is int: return false
+	if d.director.has("boss_at") and (not (d.director.boss_at is float or d.director.boss_at is int) or d.director.boss_at<120 or d.director.boss_at>180): return false
 	if d.director.sector<0 or d.director.quota<1 or d.director.phase<0 or d.director.phase>5: return false
 	for key in ["hazards","effects","rings"]:
 		if not d.get(key) is Array: return false
@@ -94,6 +95,12 @@ func restore(g,d: Dictionary) -> bool:
 	d=d.duplicate(true)
 	for key in FIELDS: g.set(key,d.game[key])
 	for key in ARRAYS: g.get(key).assign(d.game[key])
+	# 0.3.3 snapshots lack a time limit. Derive a stable deadline without consuming gameplay RNG.
+	if not d.director.has("boss_at"):
+		var migration_rng=RandomNumberGenerator.new()
+		migration_rng.seed=d.rng_seed
+		migration_rng.seed=migration_rng.randi()+d.director.sector
+		d.director.boss_at=g.director.next_boss_time(migration_rng)
 	for key in DIRECTOR: g.director.set(key,d.director[key])
 	g.rng.seed=d.rng_seed
 	g.rng.state=d.rng_state

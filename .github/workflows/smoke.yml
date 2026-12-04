@@ -89,3 +89,10 @@ jobs:
             grep -q 'LIFECYCLE .* PASS' "save-$action.log"
             if grep -Eq 'SCRIPT ERROR|ERROR:' "save-$action.log"; then exit 1; fi
           done
+      - name: Resonance timed entry and audio regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/resonance_034.gd 2>&1 | tee resonance.log
+          grep -q 'RESONANCE PASS' resonance.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' resonance.log; then exit 1; fi

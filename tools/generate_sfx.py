@@ -52,3 +52,8 @@ render("confirm",0.15,lambda t,r: chime(t,[440,587.33]),7)
 # Deep impact and electrical crackle, original synthesized effects.
 render("boss_impact",0.65,lambda t,r: math.exp(-t*7)*(0.72*sweep(t,145,35,0.65)+0.23*r.uniform(-1,1))+0.18*math.exp(-t*30)*tone(170,t),8)
 render("electric",0.37,lambda t,r: math.exp(-t*10)*(0.47*r.uniform(-1,1)*(0.65+0.35*tone(47,t))+0.34*sweep(t,720,185,0.37)+0.13*tone(1510,t)),9)
+render("boss_volley",.42,lambda t,r: math.exp(-t*9)*(0.55*sweep(t,290,65,.42)+.24*r.uniform(-1,1)+.26*tone(95,t)),10)
+render("boss_beam",.72,lambda t,r: math.exp(-t*4.5)*(0.48*sweep(t,1200,190,.72)+.30*tone(112,t)+.25*r.uniform(-1,1)*(0.65+0.35*tone(38,t))),11)
+render("boss_charge",.55,lambda t,r: (t/.55)**.8*(.55*sweep(t,115,850,.55)+.24*tone(210,t)+.12*r.uniform(-1,1)),12)
+render("boss_support",.45,lambda t,r: chime(t,[155.56,233.08,311.13,466.16])*.8+.28*math.exp(-t*7)*tone(80,t),13)
+render("boss_gravity",.95,lambda t,r: math.exp(-t*3)*(0.65*sweep(t,210,48,.95)+.25*tone(82,t)+.18*r.uniform(-1,1)*(0.6+.4*tone(13,t))),14)

@@ -50,6 +50,9 @@ func attack(g,e: Dictionary) -> void:
 func perform(g,e: Dictionary,m: String) -> void:
 	var stage: int=e.stage
 	var aim: Vector2=e.p.direction_to(g.player)
+	if m in ["fan","cross","lanes","spiral"]: g.sound("boss_volley")
+	elif m in ["beam","dash","mine","wall","sweep","gravity"]: g.sound("boss_charge")
+	elif m in ["shield","repair","summon"]: g.sound("boss_support")
 	match m:
 		"fan": g.spread(e.p+Vector2(0,35),aim,5+stage*2,0.28,175+stage*22)
 		"cross":
@@ -114,7 +117,7 @@ func advance(g,dt: float) -> void:
 			var c=Color("#b28aff") if h.kind=="gravity" else Color("#ff8050") if h.kind=="mine" or h.kind=="dash" else Color("#ff5eae")
 			g.visuals.impact.add(h.kind,h.p,h.r,c,maxf(0.85,h.life+0.35))
 			g.shake=maxf(g.shake,8.0 if h.kind=="gravity" else 12.0)
-			g.sound("boss_impact")
+			g.sound("boss_beam" if h.kind in ["wall","sweep"] else "boss_gravity" if h.kind=="gravity" else "boss_impact")
 		h.life-=active_dt
 		if h.life<=0:
 			hazards.remove_at(i)

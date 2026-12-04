@@ -22,17 +22,19 @@ var sector_kills = 0
 var quota = 22
 var sector = 0
 var clock = 0.0
+var boss_at = 150.0
 var phase = 0
 var spawn_in = 0.7
 var boss_active = false
 var transition = 0.0
 var bosses = 0
 
-func reset() -> void:
+func reset(rng: RandomNumberGenerator = null) -> void:
 	sector = 0
 	sector_kills=0
 	quota=22
 	clock = 0.0
+	boss_at=next_boss_time(rng) if rng!=null else 150.0
 	phase = 0
 	spawn_in = 0.7
 	boss_active = false
@@ -40,6 +42,10 @@ func reset() -> void:
 	bosses = 0
 	switched = false
 
+func next_boss_time(rng: RandomNumberGenerator) -> float:
+	return rng.randf_range(120.0,180.0)
+
+# Legacy save metadata; no longer used for boss entry.
 func next_quota(index: int, rng: RandomNumberGenerator) -> int:
 	if index<8: return 22+index*2
 	# Unbounded trend, with modest random variation after the introductory sectors.
@@ -69,6 +75,7 @@ func tick(game, dt: float) -> void:
 			sector += 1
 			sector_kills=0
 			quota=next_quota(sector,game.rng)
+			boss_at=next_boss_time(game.rng)
 			clock=0
 			phase=0
 			spawn_in=0.9
@@ -87,14 +94,14 @@ func tick(game, dt: float) -> void:
 	if boss_active:
 		return
 	clock += dt
-	if sector_kills>=quota:
+	if clock>=boss_at:
 		phase=5
 		boss_active=true
 		game.spawn_kind("boss",Vector2(240,-75))
 		game.announce("БОСС: "+game.BOSS_NAMES[biome()],2.0)
-		if not game.smoke: game.music.play_track("boss")
+		if not game.smoke: game.music.play_track(game.music.boss_track(biome(),sector))
 		return
-	# Time only shapes waves; no timer can summon the boss.
+	# Repeating wave schedule, independent of the sector deadline.
 	var next_phase=4
 	var cycle=fposmod(clock,55.0)
 	for i in range(PHASE_ENDS.size()):

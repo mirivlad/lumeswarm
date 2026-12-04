@@ -109,3 +109,13 @@
 - Full local run snapshot with automatic save, Continue, confirmed replacement and Save/Main Menu.
 - Regression for quota growth, combined mechanics, snapshot roundtrip, portal and perk restoration, corrupt primary fallback and separate-process persistence.
 - Early-game seeded combat regression unchanged. Late-game balance and real Android/Windows lifecycle testing still required.
+
+### 0.3.4 — Resonance (in preparation)
+- [x] Independent uniformly random 120–180 second combat deadlines; stop new ordinary waves at boss entry, retain existing enemies.
+- [x] New bosses have 150% of the previous maximum hull; keep attack combinations and increasing wave sizes.
+- [x] Six distinct boss sound cues with four dedicated priority voices, using the existing SFX slider.
+- [x] Save deadline and migrate 0.3.3 snapshots without changing their gameplay RNG or existing boss HP.
+- [x] Soundtrack selection supports four additional combat tracks and two boss tracks with fallback to original audio.
+- [x] Regression tests for timing, hull, save migration, audio routing and previous mechanics.
+- [ ] Import six new user-supplied music tracks and verify the audio mix on actual hardware.
+- [ ] Publish platform packages.

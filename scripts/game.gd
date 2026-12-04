@@ -222,7 +222,7 @@ func continue_run() -> void:
 	autosave_clock=0
 	music.set_run_paused(false)
 	if not smoke:
-		var track="victory" if director.transition>0 else ("boss" if director.boss_active else music.select_combat(elapsed,hp,max_hp,drones,enemies.size(),director.biome()))
+		var track="victory" if director.transition>0 else (music.boss_track(director.biome(),director.sector) if director.boss_active else music.select_combat(elapsed,hp,max_hp,drones,enemies.size(),director.biome(),director.sector))
 		music.play_track(track)
 
 func new_run_request() -> void:
@@ -258,7 +258,7 @@ func start_run() -> void:
 	enemies.clear()
 	hostile.clear()
 	beams.clear()
-	director.reset()
+	director.reset(rng)
 	boss_mechanics.reset()
 	wreck.clear()
 	smoke_clouds.clear()
@@ -597,7 +597,7 @@ func _process(delta: float) -> void:
 		tick(minf(delta, 0.05))
 		if state == "run" and not smoke:
 			if not director.boss_active and director.transition <= 0:
-				music.update_combat(elapsed, hp, max_hp, drones, enemies.size(), director.biome())
+				music.update_combat(elapsed, hp, max_hp, drones, enemies.size(), director.biome(), director.sector)
 	if state in ["run","perk"]:
 		autosave_clock+=delta
 		if autosave_clock>=5.0: save_run()
@@ -621,6 +621,7 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	var health = int(ceil(spec[0]*scale_hp))
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
+		health=int(ceil(health*1.5))
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
@@ -699,7 +700,7 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 			var end: Vector2=e.beam_origin+e.aim*1100
 			beams.append({"a":e.beam_origin,"b":end,"life":0.54,"duration":0.54,"c":GOLD,"width":11.0,"kind":"laser"})
 			shake=maxf(shake,10.0)
-			sound("boss_impact")
+			sound("boss_beam")
 			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21: hurt_player(2)
 			e.attacks+=1
 			e.pattern+=1
@@ -1356,7 +1357,8 @@ func _draw() -> void:
 					draw_rect(Rect2(20,103,440*clampf(float(e.hp)/e.maxhp,0,1),9),RED)
 					break
 		if not director.boss_active and director.transition<=0:
-			text_at("До босса: %d / %d" % [mini(director.sector_kills,director.quota),director.quota],Vector2(16,70),12,CYAN)
+			var seconds=maxi(0,ceili(director.boss_at-director.clock))
+			text_at("До босса: %d:%02d" % [int(seconds/60.0),seconds%60],Vector2(16,70),12,CYAN)
 		draw_rect(Rect2(16,76,448,7),Color("#20374c"))
 		draw_rect(Rect2(16,76,448*clampf(float(xp)/threshold(),0,1),7),GOLD)
 		draw_rect(Rect2(418,14,52,55),Color("#223d55"))
@@ -1382,7 +1384,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.3.3 • ENDURANCE",810,15,Color("#85a6b8"))
+			centered("0.3.4 • RESONANCE",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)

@@ -72,7 +72,7 @@ func verify() -> void:
 		g.director.clock = 21
 		g.director.tick(g,0.01)
 		assert(g.director.phase==2)
-		g.director.sector_kills = g.director.quota
+		g.director.clock = g.director.boss_at
 		g.director.tick(g,0.01)
 		assert(g.director.boss_active and g.enemies.back().kind=="boss")
 		g.kill_enemy(g.enemies.size()-1)

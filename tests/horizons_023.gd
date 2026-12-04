@@ -12,7 +12,7 @@ func verify() -> void:
 	g.enemy_shot(Vector2(100,300),Vector2.DOWN)
 	var existing=g.enemies.duplicate()
 	var shot=g.hostile[0]
-	g.director.sector_kills=g.director.quota
+	g.director.clock=g.director.boss_at
 	g.director.tick(g,0.016)
 	assert(g.director.boss_active)
 	assert(g.enemies.size()==3 and g.enemies[0]==existing[0] and g.enemies[1]==existing[1])
@@ -62,7 +62,7 @@ func verify() -> void:
 	# Exercise every biome, including wrapping back to first.
 	g.start_run()
 	for sector in range(21):
-		g.director.sector_kills=g.director.quota
+		g.director.clock=g.director.boss_at
 		g.director.tick(g,0.01)
 		assert(g.enemies.back().variant==sector%20)
 		g.kill_enemy(g.enemies.size()-1)

@@ -22,29 +22,22 @@ func verify() -> void:
 		last=q
 		quotas.append(q)
 	assert(decreases>0 and quotas[-1]>100)
-	# Time alone must not trigger a boss.
-	g.director.clock=1000
+	# Kills alone must not trigger the boss; deadline is independent of them.
+	g.director.sector_kills=1000
+	g.director.clock=g.director.boss_at-1
 	g.director.tick(g,0.01)
 	assert(not g.director.boss_active)
 	g.enemies.clear()
-	for i in range(g.director.quota-1):
-		g.spawn_kind("scout",Vector2(240,240))
-		g.kill_enemy(0)
-	assert(g.director.sector_kills==g.director.quota-1)
-	g.director.tick(g,0.01)
-	assert(not g.director.boss_active)
-	g.enemies.clear()
-	g.spawn_kind("scout",Vector2(240,240))
 	g.spawn_kind("gunner",Vector2(300,240))
-	g.kill_enemy(0)
-	g.director.tick(g,0.01)
+	g.director.tick(g,1.0)
 	assert(g.director.boss_active and g.enemies.size()==2)
 	assert(g.enemies[0].kind=="gunner" and g.enemies[1].kind=="boss")
 	g.kill_enemy(0)
-	assert(g.director.sector_kills==g.director.quota)
+	assert(g.director.sector_kills==1000)
 	g.kill_enemy(0)
 	while g.director.transition>0: g.tick(1.0/60)
-	assert(g.director.sector==1 and g.director.quota==24 and g.director.sector_kills==0)
+	assert(g.director.sector==1 and g.director.sector_kills==0)
+	assert(g.director.boss_at>=120 and g.director.boss_at<=180)
 	# Hazard mechanics: no damage during warning, actual damage in active phase, safe lanes.
 	g.start_run()
 	g.boss_mechanics.add("mine",g.player,55,1.0,0.5)
@@ -105,7 +98,7 @@ func verify() -> void:
 				for i in range(60): g.update_enemy(e,1.0/60)
 				assert(e.p.y<260)
 	assert(modes.size()==13 and profiles.size()==20)
-	print("ODYSSEY PASS: 20 biomes, 20 profiles, 60 phases, 13 mechanics, quota variation, no time trigger, retained enemies; quotas=",quotas.slice(0,20))
+	print("ODYSSEY PASS: 20 biomes, 20 profiles, 60 phases, 13 mechanics, quota variation, timed entry, retained enemies; quotas=",quotas.slice(0,20))
 	for player_ in g.music.players:
 		player_.stop()
 		player_.stream=null

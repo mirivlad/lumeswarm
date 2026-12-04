@@ -20,5 +20,7 @@ with zipfile.ZipFile(apk) as z:
     for abi in ("arm64-v8a","armeabi-v7a"):
         assert f"lib/{abi}/libgodot_android.so" in names
     assert "AndroidManifest.xml" in names and "classes.dex" in names
-    assert len([n for n in names if n.endswith(".oggvorbisstr")])==8
-print("PACKAGE PASS: distinct provider IDs, both ARM ABIs, themed icon, eight music streams, valid ZIP")
+    expected=len(list((Path(__file__).resolve().parents[1]/"assets/music").glob("*.ogg")))
+    actual=len([n for n in names if n.endswith(".oggvorbisstr")])
+    assert actual==expected and actual>=8,(actual,expected)
+print("PACKAGE PASS: distinct provider IDs, both ARM ABIs, themed icon, all installed music streams, valid ZIP")
