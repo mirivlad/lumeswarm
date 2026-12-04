@@ -12,7 +12,7 @@ func verify() -> void:
 	g.enemy_shot(Vector2(100,300),Vector2.DOWN)
 	var existing=g.enemies.duplicate()
 	var shot=g.hostile[0]
-	g.director.clock=56
+	g.director.sector_kills=g.director.quota
 	g.director.tick(g,0.016)
 	assert(g.director.boss_active)
 	assert(g.enemies.size()==3 and g.enemies[0]==existing[0] and g.enemies[1]==existing[1])
@@ -61,16 +61,16 @@ func verify() -> void:
 	assert(g.hostile.size()==3)
 	# Exercise every biome, including wrapping back to first.
 	g.start_run()
-	for sector in range(6):
-		g.director.clock=56
+	for sector in range(21):
+		g.director.sector_kills=g.director.quota
 		g.director.tick(g,0.01)
-		assert(g.enemies.back().variant==sector%5)
+		assert(g.enemies.back().variant==sector%20)
 		g.kill_enemy(g.enemies.size()-1)
 		while g.director.transition>0: g.tick(1.0/60)
-		assert(g.director.biome()==(sector+1)%5)
+		assert(g.director.biome()==(sector+1)%20)
 		if g.state=="perk": g.apply_perk(g.choices[0].id)
 		g.state="run"
-	print("HORIZONS PASS: retained enemies and shots, timed transition, perk retention, elite traits, five biomes and wrap")
+	print("HORIZONS PASS: retained enemies and shots, timed transition, perk retention, elite traits, twenty biomes and wrap")
 	for player_ in g.music.players:
 		player_.stop()
 		player_.stream=null

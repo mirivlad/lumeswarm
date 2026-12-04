@@ -8,6 +8,8 @@ const RUINS = preload("res://assets/backgrounds/ruins.png")
 const ICE = preload("res://assets/backgrounds/ice.png")
 const RIFT = preload("res://assets/backgrounds/rift.png")
 const DAMAGE = preload("res://assets/backgrounds/damage.png")
+const BIOMES = preload("res://scripts/biomes.gd")
+const BACKGROUNDS = [preload("res://assets/backgrounds/nebula.png"),preload("res://assets/backgrounds/living.png"),preload("res://assets/backgrounds/ruins.png"),preload("res://assets/backgrounds/ice.png"),preload("res://assets/backgrounds/rift.png"),preload("res://assets/backgrounds/ash.png"),preload("res://assets/backgrounds/coral.png"),preload("res://assets/backgrounds/magnetar.png"),preload("res://assets/backgrounds/forge.png"),preload("res://assets/backgrounds/void.png"),preload("res://assets/backgrounds/storm.png"),preload("res://assets/backgrounds/garden.png"),preload("res://assets/backgrounds/ocean.png"),preload("res://assets/backgrounds/dust.png"),preload("res://assets/backgrounds/mirror.png"),preload("res://assets/backgrounds/hive.png"),preload("res://assets/backgrounds/aurora.png"),preload("res://assets/backgrounds/ember.png"),preload("res://assets/backgrounds/temple.png"),preload("res://assets/backgrounds/horizon.png")]
 const SIZE = Vector2(480,854)
 var stars: Array[Vector4] = []
 var rings: Array[Dictionary] = []
@@ -56,17 +58,35 @@ func tiled(canvas: Node2D, tex: Texture2D, offset: Vector2, modulate_color: Colo
 			canvas.draw_texture_rect(tex,Rect2(Vector2(x+dx*SIZE.x,y+dy*SIZE.y),SIZE),false,modulate_color)
 
 func background(canvas: Node2D, pos: Vector2, biome: int = 0) -> void:
-	var tex: Texture2D = [NEBULA,LIVING,RUINS,ICE,RIFT][biome]
-	tiled(canvas,tex,Vector2((240-pos.x)*0.065,time*12),Color.WHITE)
-	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.17,time*31),[Color(0.8,0.9,1,0.75),Color(0.5,1,0.6,0.75),Color(1,0.65,0.2,0.65),Color(0.45,0.8,1,0.85),Color(1,0.3,0.8,0.85)][biome])
+	var tex: Texture2D = BACKGROUNDS[biome]
+	tiled(canvas,tex,Vector2((240-pos.x)*0.065,time*48),Color.WHITE)
+	tiled(canvas,CURRENTS,Vector2((240-pos.x)*0.24,time*115),Color(BIOMES.COLORS[biome],0.65))
 	for s in stars:
 		var depth = s.z
-		var point = Vector2(fposmod(s.x+(240-pos.x)*depth*0.26,480),fposmod(s.y+time*(13+depth*145),854))
+		var point = Vector2(fposmod(s.x+(240-pos.x)*depth*0.26,480),fposmod(s.y+time*(45+depth*285),854))
 		var brightness = (0.25+depth*0.5)*(0.88+0.12*sin(time*2+s.w))
 		var c = Color(0.55,0.82,1,brightness)
 		if depth > 0.8:
-			canvas.draw_line(point,point-Vector2(0,4+depth*10),Color(c,brightness*0.32),1.0,true)
+			canvas.draw_line(point,point-Vector2(0,8+depth*28),Color(c,brightness*0.32),1.0,true)
 		canvas.draw_circle(point,0.5+depth*1.1,c)
+
+	# Near objects make forward motion evident even on empty battlefields.
+	for i in range(13):
+		var depth = 0.55+float(i%4)*0.15
+		var point=Vector2(fposmod(i*173.7+(240-pos.x)*depth*0.45,560)-40,fposmod(i*117.3+time*(160+depth*150),1000)-70)
+		var r=9.0+float(i%5)*5
+		var c=Color(BIOMES.COLORS[biome],0.15)
+		var motif=BIOMES.MOTIFS[biome]
+		match motif:
+			"grid","crystal":
+				var corners=PackedVector2Array([point+Vector2(-r,0),point+Vector2(0,-r*1.6),point+Vector2(r,0),point+Vector2(0,r*1.6),point+Vector2(-r,0)])
+				canvas.draw_polyline(corners,c,2.0,true)
+			"cell","rings":
+				canvas.draw_arc(point,r,0,TAU,24,c,2.0,true)
+				canvas.draw_arc(point,r*0.6,0,TAU,16,Color(c,0.08),1.0,true)
+			_:
+				canvas.draw_line(point,point-Vector2(0,r*2.7),c,2.0+depth,true)
+				canvas.draw_circle(point,r*0.15,c)
 
 func glow(canvas: Node2D,pos: Vector2,radius: float,c: Color) -> void:
 	canvas.draw_texture_rect(GLOW,Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2),false,c)

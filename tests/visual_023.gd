@@ -12,12 +12,19 @@ func verify() -> void:
 	g.smoke=true
 	g.start_run()
 	g.set_process(false)
-	for i in range(5):
+	for i in range(20):
 		g.enemies.clear()
 		g.director.sector=i
 		g.director.boss_active=true
 		g.spawn_kind("boss",Vector2(240,260))
 		await snap(g,"boss%d"%i)
+		var e=g.enemies[0]
+		for stage in range(3):
+			e.stage=stage
+			g.boss_mechanics.reset()
+			g.boss_mechanics.attack(g,e)
+			await snap(g,"boss%d-phase%d"%[i,stage])
+		g.boss_mechanics.reset()
 	g.kill_enemy(0)
 	for frame in range(348):
 		g.tick(1.0/60)
@@ -33,5 +40,5 @@ func verify() -> void:
 	g.queue_free()
 	await process_frame
 	await create_timer(0.35).timeout
-	print("VISUAL PASS: five boss scenes and four transition frames")
+	print("VISUAL PASS: twenty boss scenes and four transition frames")
 	quit()

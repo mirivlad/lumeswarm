@@ -50,8 +50,11 @@ var lightning_clock = 0.0
 var pulse_clock = 0.0
 var orbit_clock = 0.0
 var xp_fraction = 0.0
-const BOSS_NAMES = ["ПРИЗМА", "МАТРИАРХ", "ОБЕЛИСК", "КРИОСТРАЖ", "СИНГУЛЯРНОСТЬ"]
-const BOSS_COLORS = [Color("#ff78b9"),Color("#78ffb4"),Color("#ffbd67"),Color("#8ce5ff"),Color("#ef75ff")]
+const BIOMES=preload("res://scripts/biomes.gd")
+const BOSS_NAMES=BIOMES.BOSSES
+const BOSS_COLORS=BIOMES.COLORS
+var boss_mechanics=preload("res://scripts/boss_mechanics.gd").new()
+
 
 func rank(id: String) -> int:
 	return int(ranks.get(id,0))
@@ -196,6 +199,7 @@ func start_run() -> void:
 	hostile.clear()
 	beams.clear()
 	director.reset()
+	boss_mechanics.reset()
 	wreck.clear()
 	smoke_clouds.clear()
 	death_fx_clock=0
@@ -383,14 +387,14 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if enemies.size() >= LIMIT_ENEMIES: return
 	enemy_serial += 1
 	var spec = ENEMY_DATA[kind]
-	var scale_hp = 1.0 + director.sector*0.45 + director.phase*0.06
+	var scale_hp = 1.0 + mini(director.sector,5)*0.38 + maxf(0,director.sector-5)*0.12 + director.phase*0.06
 	var health = int(ceil(spec[0]*scale_hp))
 	if kind == "boss":
-		health += director.sector*55
+		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
-	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0})
+	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":spec[2]+minf(35,director.sector*5),"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
 
 func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
@@ -434,6 +438,7 @@ func damage_enemy(e: Dictionary, amount: int) -> void:
 	if not can_hit(e): return
 	if e.get("kind","scout")=="boss":
 		var stage: int = e.stage
+		if float(e.get("guard",0))>0: amount=maxi(1,int(ceil(amount*0.3)))
 		var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][stage]))
 		e.hp = maxi(floor_hp,int(e.hp)-amount)
 		if e.hp <= floor_hp:
@@ -455,58 +460,21 @@ func damage_enemy(e: Dictionary, amount: int) -> void:
 		e.hp -= amount-absorb
 	e.hit = 0.12
 
-func boss_attack(e: Dictionary, dt: float) -> void:
-	if e.p.y<180: return
-	var variant: int = e.variant
-	var stage: int = e.stage
-	if e.warning > 0:
-		e.warning -= dt
-		if e.warning <= 0:
-			var end: Vector2 = e.beam_origin+e.aim*1100
+func boss_attack(e: Dictionary,dt: float) -> void:
+	if e.p.y<180 or e.dash_time>0 or e.dash_wait>0: return
+	if e.warning>0:
+		e.warning-=dt
+		if e.warning<=0:
+			var end: Vector2=e.beam_origin+e.aim*1100
 			beams.append({"a":e.beam_origin,"b":end,"life":0.28,"c":GOLD,"width":11.0})
-			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21:
-				hurt_player(2)
-			e.attacks += 1
-			e.fire = 1.35
+			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21: hurt_player(2)
+			e.attacks+=1
+			e.pattern+=1
+			e.fire=1.6
 		return
-	e.fire -= dt
-	if e.fire>0: return
-	var aim: Vector2 = e.p.direction_to(player)
-	match variant:
-		0:
-			spread(e.p+Vector2(0,35),aim,5+stage*2,0.28,175+stage*22)
-			if stage>=2: spread(e.p+Vector2(-45,20),aim.rotated(-0.4),3,0.17,230)
-		1:
-			for i in range(10+stage*4):
-				enemy_shot(e.p,Vector2.from_angle(i*TAU/(10+stage*4)+e.pattern*0.23),145+stage*28,6)
-			if e.pattern%2==0:
-				if enemies.size()<director.enemy_budget(): spawn_kind("rammer",e.p+Vector2(-55,35))
-				if enemies.size()<director.enemy_budget(): spawn_kind("scout",e.p+Vector2(55,35))
-		2:
-			e.aim = aim
-			e.beam_origin = e.p
-			e.warning = 0.95
-			spread(e.p,Vector2.DOWN,4+stage*2,0.32,165)
-			e.pattern += 1
-			return
-		3:
-			# Ice salvos: slow wide waves with a deliberate open lane.
-			var gap = e.pattern%5
-			for i in range(5):
-				if i==gap: continue
-				enemy_shot(Vector2(48+i*96,e.p.y+35),Vector2.DOWN,155+stage*18,7)
-			if stage>=1: spread(e.p,aim,3,0.32,185)
-		4:
-			# Rotating paired spiral arms, rather than a full radial ring.
-			for i in range(4+stage):
-				var angle = e.pattern*0.47+i*0.18
-				enemy_shot(e.p,Vector2.from_angle(angle),180+stage*20,5)
-				enemy_shot(e.p,Vector2.from_angle(angle+PI),180+stage*20,5)
-			if stage>=1: enemy_shot(e.p,aim,240,7)
-	e.pattern += 1
-	e.attacks += 1
-	e.fire = 2.35-stage*0.25
-	visuals.pulse(e.p,BOSS_COLORS[variant],55,0.35)
+	e.fire-=dt
+	if e.fire<=0: boss_mechanics.attack(self,e)
+
 
 func update_enemy(e: Dictionary,dt: float) -> void:
 	var kind: String = e.get("kind","scout")
@@ -533,8 +501,18 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 		"gunner","sniper","carrier","heavy":
 			move = Vector2(sin(e.age*1.6+e.phase)*55,float(e.v)*(0.30 if e.p.y>270 else 1.0))
 		"boss":
-			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0,70.0,130.0][e.variant],0)
+			move = Vector2(0,float(e.v)) if e.p.y < 232 else Vector2(cos(e.age*0.85)*[95.0,50.0,115.0,70.0,130.0][e.variant%5],0)
 			if e.warning>0: move = Vector2.ZERO
+			e.guard=maxf(0,e.guard-dt)
+			if e.dash_wait>0:
+				e.dash_wait=maxf(0,e.dash_wait-dt)
+				move=Vector2(clampf((e.dash_x-e.p.x)*5,-280,280),0)
+				if e.dash_wait<=0: e.dash_time=0.85
+			elif e.dash_time>0:
+				e.dash_time=maxf(0,e.dash_time-dt)
+				var progress=1.0-e.dash_time/0.85
+				e.p=Vector2(e.dash_x,232+sin(progress*PI)*490)
+				move=Vector2.ZERO
 	if kind=="sniper" and e.warning>0: move=Vector2.ZERO
 	e.motion = move*(1.3 if e.get("trait","")=="swift" else 1.0)*(1.0-rank("cryo")*0.15 if e.slow>0 and kind!="boss" else 1.0)
 	e.p += e.motion*dt
@@ -591,6 +569,7 @@ func kill_enemy(index: int) -> void:
 		visuals.pulse(e.p,GOLD,300,1.2)
 		director.boss_defeated(self,e)
 	else:
+		director.record_kill()
 		pickups.append({"p":e.p,"value":value})
 		burst(e.p,ENEMY_COLORS[kind],24 if e.heavy else 15)
 
@@ -697,6 +676,7 @@ func burst(pos: Vector2, color: Color, count: int) -> void:
 
 func begin_transition(e: Dictionary) -> void:
 	wreck=e.duplicate(true)
+	boss_mechanics.reset()
 	death_fx_clock=0
 	smoke_clouds.clear()
 	shake=20
@@ -773,6 +753,8 @@ func tick(dt: float) -> void:
 	var keyboard = Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if keyboard.length_squared() > 0: target = clamp_position(player+keyboard*speed*dt)
 	player = player.move_toward(target,speed*dt)
+	boss_mechanics.advance(self,dt)
+	if state!="run": return
 	# spawn_timer remains a test-only freeze hook.
 	if spawn_timer < 90: director.tick(self,dt)
 	fire_timer -= dt
@@ -906,7 +888,7 @@ func draw_enemy(e: Dictionary) -> void:
 	if kind in ["heavy","carrier"]: id = "enemy_heavy"
 	if kind == "boss":
 		c = BOSS_COLORS[e.variant]
-		id = ["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][e.variant]
+		id = ["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][e.variant%5]
 	var width = float(e.r)*2.65
 	var trait_: String=e.get("trait","")
 	if TRAIT_COLORS.has(trait_): c=TRAIT_COLORS[trait_]
@@ -951,6 +933,15 @@ func draw_enemy(e: Dictionary) -> void:
 					var pos: Vector2=e.p+Vector2.from_angle(world_time*0.7+i*TAU/4)*83
 					draw_sprite("guardian",pos,44,Color("#e995ff"))
 				draw_circle(e.p,21,Color("#18082c"))
+			if e.variant>=5:
+				var count=3+e.variant%5
+				for i in range(count):
+					var angle=TAU*i/count+world_time*(0.12+float(e.variant%3)*0.1)
+					var pos: Vector2=e.p+Vector2.from_angle(angle)*(75+float(e.variant%4)*5)
+					draw_line(e.p,pos,Color(c,0.35),3,true)
+					draw_sprite(["enemy_light","replicator","enemy_heavy"][e.variant%3],pos,32+float(e.variant%4)*7,Color.WHITE.lerp(c,0.65))
+				if e.variant%2==0: draw_arc(e.p,101,world_time,world_time+PI*1.5,48,Color(c,0.7),4,true)
+			if e.guard>0: draw_arc(e.p,e.r+24,0,TAU,48,Color("#9beeff"),5,true)
 			draw_arc(e.p,e.r+9,0,TAU,48,Color(c,0.65),2,true)
 			var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][e.stage]))
 			if e.attacks<2 and e.hp<=maxi(1,floor_hp):
@@ -965,7 +956,7 @@ func draw_transition() -> void:
 	var t=director.TRANSITION_DURATION-director.transition
 	if t<2.1 and not wreck.is_empty():
 		var fade_=1.0-clampf((t-0.65)/1.45,0,1)
-		draw_sprite(["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][director.death_variant],director.death_pos,175,Color(0.8,0.45,0.3,fade_))
+		draw_sprite(["guardian","enemy_heavy","guardian","enemy_heavy","guardian"][director.death_variant%5],director.death_pos,175,Color(0.8,0.45,0.3,fade_))
 	for cloud in smoke_clouds:
 		visuals.glow(self,cloud.p,cloud.r,Color(0.38,0.39,0.46,clampf(cloud.life/1.9,0,1)*0.8))
 	if t>=1.8:
@@ -994,6 +985,7 @@ func _draw() -> void:
 			var d = 5.0 + sin(world_time*7+item.p.x)*1.2
 			draw_colored_polygon(PackedVector2Array([item.p+Vector2(0,-d),item.p+Vector2(d,0),item.p+Vector2(0,d),item.p+Vector2(-d,0)]),GOLD)
 			draw_circle(item.p,1.7,Color.WHITE)
+		boss_mechanics.draw(self)
 		for e in enemies:
 			draw_enemy(e)
 		if director.transition>0:
@@ -1058,10 +1050,12 @@ func _draw() -> void:
 		if director.boss_active:
 			for e in enemies:
 				if e.get("kind","")=="boss":
-					text_at("%s • Фаза %d/3" % [BOSS_NAMES[e.variant],e.stage+1],Vector2(20,126),16,BOSS_COLORS[e.variant])
+					text_at("%s • %d/3 · %s" % [BOSS_NAMES[e.variant],e.stage+1,BIOMES.LABELS[boss_mechanics.mode(e)]],Vector2(20,126),14,BOSS_COLORS[e.variant])
 					draw_rect(Rect2(20,103,440,9),Color("#35152f"))
 					draw_rect(Rect2(20,103,440*clampf(float(e.hp)/e.maxhp,0,1),9),RED)
 					break
+		if not director.boss_active and director.transition<=0:
+			text_at("До босса: %d / %d" % [mini(director.sector_kills,director.quota),director.quota],Vector2(16,70),12,CYAN)
 		draw_rect(Rect2(16,76,448,7),Color("#20374c"))
 		draw_rect(Rect2(16,76,448*clampf(float(xp)/threshold(),0,1),7),GOLD)
 		draw_rect(Rect2(418,14,52,55),Color("#223d55"))
@@ -1077,7 +1071,7 @@ func _draw() -> void:
 			centered("L U M E S W A R M",298,19,PURPLE)
 			centered("Из искры рождается рой",375,24)
 			centered("Перетаскивай ядро — огонь автоматический",435,17)
-			centered("0.2.3 • HORIZONS",810,15,Color("#85a6b8"))
+			centered("0.3.0 • ODYSSEY",810,15,Color("#85a6b8"))
 			centered("Рекорд: %d с   Кристаллы: %d" % [best,bank],490,20,GOLD)
 			button_box(Rect2(48,560,384,76),"В ПОЛЁТ")
 		"over":

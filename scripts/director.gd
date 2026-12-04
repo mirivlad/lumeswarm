@@ -1,6 +1,7 @@
 extends RefCounted
 ## Scripted wave shapes with escalating sectors, independent of player upgrades.
-const NAMES = ["ЗВЁЗДНАЯ ПУСТОШЬ", "ЖИВАЯ ТУМАННОСТЬ", "КЛАДБИЩЕ ЦИВИЛИЗАЦИЙ", "ЛЕДЯНОЙ ПОЯС", "РАЗЛОМ"]
+const BIOMES = preload("res://scripts/biomes.gd")
+const NAMES = BIOMES.NAMES
 const PHASES = ["Разведка", "Эскадрилья", "Передышка", "Штурм", "Засада", "Страж"]
 const PHASE_ENDS = [9.0, 20.0, 27.0, 42.0, 55.0]
 const POOLS = [
@@ -17,6 +18,8 @@ var switched = false
 var death_pos = Vector2.ZERO
 var death_variant = 0
 var entry_pos = Vector2.ZERO
+var sector_kills = 0
+var quota = 22
 var sector = 0
 var clock = 0.0
 var phase = 0
@@ -27,6 +30,8 @@ var bosses = 0
 
 func reset() -> void:
 	sector = 0
+	sector_kills=0
+	quota=22
 	clock = 0.0
 	phase = 0
 	spawn_in = 0.7
@@ -34,6 +39,13 @@ func reset() -> void:
 	transition = 0.0
 	bosses = 0
 	switched = false
+
+func next_quota(index: int, rng: RandomNumberGenerator) -> int:
+	if index<8: return 22+index*2
+	return clampi(36+mini(12,int((index-8)*0.7))+rng.randi_range(-5,5),31,53)
+
+func record_kill() -> void:
+	if not boss_active and transition<=0: sector_kills+=1
 
 func biome() -> int:
 	return sector % NAMES.size()
@@ -52,6 +64,8 @@ func tick(game, dt: float) -> void:
 		if transition<=1.35 and not switched:
 			switched=true
 			sector += 1
+			sector_kills=0
+			quota=next_quota(sector,game.rng)
 			clock=0
 			phase=0
 			spawn_in=0.9
@@ -70,30 +84,36 @@ func tick(game, dt: float) -> void:
 	if boss_active:
 		return
 	clock += dt
-	var next_phase = 5
-	for i in range(PHASE_ENDS.size()):
-		if clock < PHASE_ENDS[i]:
-			next_phase = i
-			break
-	if phase != next_phase:
-		phase = next_phase
-		spawn_in = 0.4
-	if phase == 5:
-		boss_active = true
+	if sector_kills>=quota:
+		phase=5
+		boss_active=true
 		game.spawn_kind("boss",Vector2(240,-75))
 		game.announce("БОСС: "+game.BOSS_NAMES[biome()],2.0)
-		if not game.smoke:
-			game.music.play_track("boss")
+		if not game.smoke: game.music.play_track("boss")
 		return
+	# Time only shapes waves; no timer can summon the boss.
+	var next_phase=4
+	var cycle=fposmod(clock,55.0)
+	for i in range(PHASE_ENDS.size()):
+		if cycle<PHASE_ENDS[i]:
+			next_phase=i
+			break
+	if phase!=next_phase:
+		phase=next_phase
+		spawn_in=0.4
 	spawn_in -= dt
 	if spawn_in > 0:
 		return
 	if game.enemies.size()>=enemy_budget():
 		spawn_in=0.45
 		return
-	var pool = (POOLS+EXTRA_POOLS)[biome()][phase]
+	var pool = (POOLS+EXTRA_POOLS)[biome()%5][phase]
 	if sector==0:
 		pool = [["scout"],["scout","gunner"],["scout"],["gunner","rammer","scout"],["gunner","heavy","interceptor","sniper"]][phase]
+	if biome()>=5 and phase!=2:
+		var preferred = ["heavy","carrier","sniper","rammer","interceptor"][(biome()+phase)%5]
+		pool=pool.duplicate()
+		pool.append(preferred)
 	var kind: String = pool[game.rng.randi_range(0,pool.size()-1)]
 	var count = 1
 	if phase == 1 and (sector>0 or game.rng.randf()<0.35): count = 2

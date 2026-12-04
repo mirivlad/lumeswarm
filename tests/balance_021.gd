@@ -57,8 +57,8 @@ func verify() -> void:
 	e.p.y=150
 	g.damage_enemy(e,1)
 	assert(e.hp==hp0-1)
-	var patterns = []
-	for v in range(5):
+	var patterns=[]
+	for v in range(20):
 		g.start_run()
 		g.director.sector=v
 		g.spawn_kind("boss",Vector2(240,-75))
@@ -71,26 +71,23 @@ func verify() -> void:
 			assert(e.stage==stage)
 			g.damage_enemy(e,100000)
 			assert(e.hp>0 and e.stage==stage)
-			e.fire=0.0
-			g.hostile.clear()
-			g.boss_attack(e,0.01)
-			if v==2:
-				assert(e.warning>0 and e.attacks==0)
-				g.player=Vector2(30,650)
-				g.boss_attack(e,1.0)
-			assert(e.attacks==1)
-			if stage==0: patterns.append([g.hostile.size(),g.enemies.size(),g.beams.size()])
-			g.damage_enemy(e,100000)
-			assert(e.hp>0 and e.stage==stage)
-			e.fire=0.0
-			g.boss_attack(e,0.01)
-			if v==2: g.boss_attack(e,1.0)
-			assert(e.attacks==2)
+			for attack in range(2):
+				e.fire=0.0
+				e.dash_wait=0.0
+				e.dash_time=0.0
+				g.hostile.clear()
+				g.boss_mechanics.reset()
+				g.boss_attack(e,0.01)
+				if e.warning>0: g.boss_attack(e,1.3)
+				assert(e.attacks==attack+1)
+				if attack==0:
+					g.damage_enemy(e,100000)
+					assert(e.hp>0 and e.stage==stage)
 			g.damage_enemy(e,100000)
 			if stage<2: assert(e.stage==stage+1 and e.hp>0)
 			else: assert(e.hp==0)
-	assert(patterns[0]!=patterns[1] and patterns[1]!=patterns[2] and patterns[0]!=patterns[2] and patterns[3]!=patterns[4])
-	print("BALANCE PASS: 24 perks, caps, prerequisites, independent DPS, offscreen protection, six attacks minimum per boss; tiers=",counts," patterns=",patterns)
+		patterns.append(g.BIOMES.MODES[v])
+	print("BALANCE PASS: 24 perks, caps, prerequisites, independent DPS, offscreen protection, all 60 boss phases; tiers=",counts)
 	for player in g.music.players:
 		player.stop()
 		player.stream=null

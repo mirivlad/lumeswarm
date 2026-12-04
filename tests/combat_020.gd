@@ -72,14 +72,14 @@ func verify() -> void:
 		g.director.clock = 21
 		g.director.tick(g,0.01)
 		assert(g.director.phase==2)
-		g.director.clock = 56
+		g.director.sector_kills = g.director.quota
 		g.director.tick(g,0.01)
 		assert(g.director.boss_active and g.enemies.back().kind=="boss")
 		g.kill_enemy(g.enemies.size()-1)
 		assert(not g.director.boss_active and g.director.sector==sector)
 		assert(g.director.transition>0)
 		while g.director.transition>0: g.tick(1.0/60)
-		assert(g.director.sector==sector+1 and g.director.biome()==(sector+1)%5)
+		assert(g.director.sector==sector+1 and g.director.biome()==(sector+1)%20)
 		assert(g.director.transition<=0)
 		g.state="run"
 		g.enemies.clear()

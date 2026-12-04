@@ -75,3 +75,12 @@
 - Three elite traits and modest increase in wave density and shooting frequency.
 - Regression: preserved enemies, five biome transitions and wrap, shield absorption, swift speed, burst bullets, five boss attack patterns, rendered cinematic frames.
 - Balance: four of five seeded 100-second pilot simulations survived and defeated the first boss; human testing remains necessary.
+
+### 0.3.0 — Odyssey
+- 20 distinct biome backgrounds, 20 boss phase profiles, 13 shared combat mechanics.
+- Kill quota (22, +2 per sector through 36, then bounded variation), HUD counter.
+- Time shapes waves only; no time-triggered boss spawning.
+- Fast layered parallax with near-field motifs.
+- Tested all 60 boss phases, actual hazard effects, quota progression, all biome transitions and wrap, graphical scenes.
+- Five seeded 100-second simulations with ordinary health defeated the first boss. A complete unassisted 20-sector playthrough remains untested.
+- Individual hand-authored boss sprites, unique music per biome, artifacts and meta-progression remain future work.

@@ -59,3 +59,30 @@ n=fbm(); m=fbm()
 fracture=np.exp(-np.abs(np.sin(2*np.pi*(u*2+v*2+n*1.8)))*8)
 rift=fracture*np.clip((m-.25)*2,0,1)
 save("rift.png",np.stack([16+n*29+rift*100,5+m*10+rift*19,25+m*43+rift*100],axis=-1))
+
+# Additional worlds: deterministic independent noise, geometry, and palettes.
+worlds = [('ash', '#ff8b49', 'ash'), ('coral', '#ff9da8', 'cell'), ('magnetar', '#88b8ff', 'rings'), ('forge', '#ffcc72', 'grid'), ('void', '#a594ff', 'void'), ('storm', '#79faff', 'storm'), ('garden', '#7fffb9', 'crystal'), ('ocean', '#68d5ff', 'waves'), ('dust', '#dba77d', 'waves'), ('mirror', '#d4eaff', 'grid'), ('hive', '#d4f178', 'cell'), ('aurora', '#79ffd9', 'waves'), ('ember', '#ff7266', 'rings'), ('temple', '#d8a1ff', 'grid'), ('horizon', '#fbe9a0', 'rings')]
+
+for idx,(name,hue,style) in enumerate(worlds):
+    n=fbm(); m=fbm()
+    X=u*2*np.pi; Y=v*2*np.pi
+    if style=="rings":
+        field=np.cos(X*(2+idx%3)+np.sin(Y*2))*np.cos(Y*3+np.sin(X))
+        motif=np.exp(-np.abs(field-.4)*12)
+    elif style=="cell":
+        motif=np.exp(-np.abs(np.cos(X*3+np.sin(Y*2))+np.cos(Y*4)-.25)*8)
+    elif style=="grid":
+        motif=(np.exp(-np.abs(np.sin(X*3+Y))*17)+np.exp(-np.abs(np.sin(Y*5-X))*15))*.65
+    elif style=="crystal":
+        motif=np.exp(-np.abs(np.sin(X*4+Y*2+n*2))*12)+.4*np.exp(-np.abs(np.sin(X*2-Y*5))*13)
+    elif style=="waves":
+        motif=(.5+.5*np.sin(Y*4+np.sin(X*2+idx)*2+n*3))**8
+    elif style=="storm":
+        motif=np.exp(-np.abs(np.sin(X*2+Y*3+n*5))*15)
+    elif style=="ash":
+        motif=np.clip((noise(32,56)-.79)*4,0,1)*np.clip(n*2,0,1)
+    else:
+        motif=np.clip((n-.48)*4,0,1)*(.5+.5*np.cos(X*2-Y*2))
+    rgb=np.array([int(hue[j:j+2],16) for j in (1,3,5)])
+    intensity=.035+.09*n+.20*motif*np.clip(m*1.6,.15,1)
+    save(name+".png",np.stack([5+rgb[k]*intensity+9*m for k in range(3)],axis=-1))
