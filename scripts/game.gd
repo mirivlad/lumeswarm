@@ -193,15 +193,17 @@ const CONFIRM_BACK=Rect2(48,560,384,64)
 const MENU_START = Rect2(48,480,384,64)
 const MENU_OPTIONS = Rect2(48,562,384,64)
 const MENU_EXIT = Rect2(48,644,384,64)
-const OPTIONS_BACK = Rect2(48,635,384,64)
+const OPTIONS_BACK = Rect2(48,704,384,64)
+const DIFFICULTY_NAMES=["ЛЕГКО","НОРМАЛЬНО","СЛОЖНО"]
+const DIFFICULTY_HINTS=["Спокойный бой","Сбалансированный бой","Интенсивный бой"]
 const PAUSE_RESUME = Rect2(48,398,384,64)
 const PAUSE_OPTIONS = Rect2(48,480,384,64)
 const RESULT_RETRY = Rect2(48,560,384,76)
 const RESULT_MENU = Rect2(48,650,384,64)
 const SLIDER_X = 64.0
 const SLIDER_WIDTH = 352.0
-const MUSIC_Y = 360.0
-const SFX_Y = 478.0
+const MUSIC_Y = 300.0
+const SFX_Y = 410.0
 var smoke = false
 var audio = preload("res://scripts/audio.gd").new()
 var music = preload("res://scripts/music.gd").new()
@@ -213,6 +215,7 @@ func _ready() -> void:
 	add_child(music)
 	load_profile()
 	audio_settings.load_settings()
+	director.difficulty=audio_settings.difficulty
 	smoke = "--smoke" in OS.get_cmdline_user_args()
 	if smoke:
 		run_smoke()
@@ -396,6 +399,15 @@ func save_audio_settings() -> void:
 	var err=audio_settings.save_settings()
 	if err!=OK: push_warning("Audio settings save failed: %s"%err)
 
+func difficulty_rect(index: int) -> Rect2:
+	return Rect2(40+index*136,526,128,56)
+
+func set_difficulty(value: int) -> void:
+	audio_settings.difficulty=clampi(value,0,2)
+	director.difficulty=audio_settings.difficulty
+	save_audio_settings()
+	sound("confirm")
+
 func show_options() -> void:
 	options_return=state
 	state="options"
@@ -465,7 +477,8 @@ func menu_action() -> void:
 				state="menu"
 				menu_focus=0
 		"options":
-			if menu_focus==2: close_options()
+			if menu_focus==2: set_difficulty(posmod(audio_settings.difficulty+1,3))
+			elif menu_focus==3: close_options()
 		"paused":
 			if menu_focus==0: toggle_pause()
 			elif menu_focus==1: show_options()
@@ -504,8 +517,11 @@ func _input(event: InputEvent) -> void:
 				menu_focus=0
 			return
 		if event.keycode in [KEY_UP,KEY_DOWN]:
-			var count=(3 if saved_run.is_empty() else 4) if state=="menu" else (3 if state in ["options","paused"] else 2)
+			var count=(3 if saved_run.is_empty() else 4) if state=="menu" else (4 if state=="options" else (3 if state=="paused" else 2))
 			menu_focus=posmod(menu_focus+(1 if event.keycode==KEY_DOWN else -1),count)
+			return
+		if state=="options" and menu_focus==2 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			set_difficulty(clampi(audio_settings.difficulty+(1 if event.keycode==KEY_RIGHT else -1),0,2))
 			return
 		if state=="options" and menu_focus<2 and event.keycode in [KEY_LEFT,KEY_RIGHT]:
 			var id="music" if menu_focus==0 else "sfx"
@@ -602,6 +618,12 @@ func handle_tap(p: Vector2) -> bool:
 			return true
 		"options":
 			if OPTIONS_BACK.has_point(p): close_options()
+			else:
+				for i in range(3):
+					if difficulty_rect(i).has_point(p):
+						menu_focus=2
+						set_difficulty(i)
+						break
 			return true
 		"over":
 			if RESULT_RETRY.has_point(p): start_run()
@@ -652,11 +674,13 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
 		health=ceili(health*1.5*(1.0+maxf(0,director.sector-9)*0.025))
-	health=maxi(1,roundi(roundi(roundi(health*1.15)*RESISTANCE[kind])*0.8))
+	var difficulty=director.difficulty
+	health=roundi(health*1.15)
+	if difficulty!=0: health=maxi(1,roundi(roundi(health*RESISTANCE[kind])*(0.8 if difficulty==1 else 1.0)))
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
-	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":(spec[2]+minf(35,director.sector*5))*1.15,"pace":1.15,"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":rng.randf_range(0.4,0.9) if kind!="boss" else 0.7,"phase_age":0.0,"attack_pending":0.0,"support_fire":1.0,"ram_state":0,"ram_charge":0.0,"ram_aim":Vector2.DOWN,"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
+	enemies.append({"id":enemy_serial,"difficulty":difficulty,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":(spec[2]+minf(35,director.sector*5))*1.15,"pace":1.15,"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":(float(spec[3])*0.88+rng.randf_range(0.0,0.5)) if difficulty==0 else (rng.randf_range(0.4,0.9) if kind!="boss" else 0.7),"phase_age":0.0,"attack_pending":0.0,"support_fire":1.0,"ram_state":0,"ram_charge":0.0,"ram_aim":Vector2.DOWN,"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
 
 func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
@@ -664,7 +688,7 @@ func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma")
 
 func enemy_shot(pos: Vector2, direction: Vector2, speed_: float = 220.0, radius: float = 5.0) -> void:
 	if hostile.size() < mini(LIMIT_HOSTILE,director.projectile_budget()):
-		hostile.append({"p":pos,"v":direction.normalized()*speed_*0.90*minf(1.0,0.78+director.sector*0.035),"r":radius,"life":7.0})
+		hostile.append({"p":pos,"v":direction.normalized()*speed_*(0.90 if director.difficulty==1 else 1.0)*minf(1.0,0.78+director.sector*0.035),"r":radius,"life":7.0})
 
 func spread(pos: Vector2, direction: Vector2, n: int, angle: float, velocity: float) -> void:
 	var available = mini(n,maxi(0,director.projectile_budget()-hostile.size()))
@@ -701,6 +725,7 @@ func boss_required_attacks() -> int:
 	return 3 if director.sector<10 else 4
 
 func boss_phase_ready(e: Dictionary) -> bool:
+	if int(e.get("difficulty",1))==0: return e.attacks>=2
 	return e.attacks>=boss_required_attacks() and float(e.get("phase_age",0))>=9.0 and float(e.get("attack_pending",0))<=0 and e.warning<=0 and e.dash_wait<=0 and e.dash_time<=0
 
 func advance_boss_phase(e: Dictionary) -> void:
@@ -718,7 +743,23 @@ func advance_boss_phase(e: Dictionary) -> void:
 
 func damage_enemy(e: Dictionary, amount: int) -> void:
 	if not can_hit(e): return
-	if e.get("kind","scout")=="boss":
+	if e.get("kind","scout")=="boss" and int(e.get("difficulty",1))==0:
+		var stage: int = e.stage
+		if float(e.get("guard",0))>0: amount=maxi(1,int(ceil(amount*0.3)))
+		var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][stage]))
+		e.hp = maxi(floor_hp,int(e.hp)-amount)
+		if e.hp <= floor_hp:
+			if e.attacks < 2:
+				e.hp = maxi(1,floor_hp)
+			elif stage<2:
+				e.stage += 1
+				e.attacks = 0
+				e.warning = 0.0
+				e.fire = 0.6
+				visuals.pulse(e.p,BOSS_COLORS[e.variant],120,0.65)
+			else:
+				e.hp = 0
+	elif e.get("kind","scout")=="boss":
 		var stage: int = e.stage
 		if float(e.get("guard",0))>0: amount=maxi(1,int(ceil(amount*0.3)))
 		var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][stage]))
@@ -732,7 +773,28 @@ func damage_enemy(e: Dictionary, amount: int) -> void:
 		e.hp -= amount-absorb
 	e.hit = 0.12
 
+func boss_attack_easy(e: Dictionary,dt: float) -> void:
+	if e.p.y<180 or e.dash_time>0 or e.dash_wait>0: return
+	if e.warning>0:
+		e.warning-=dt
+		if e.warning<=0:
+			var end: Vector2=e.beam_origin+e.aim*1100
+			beams.append({"a":e.beam_origin,"b":end,"life":0.54,"duration":0.54,"c":GOLD,"width":11.0,"kind":"laser"})
+			shake=maxf(shake,10.0)
+			sound("boss_beam")
+			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21: hurt_player(2)
+			e.attacks+=1
+			e.pattern+=1
+			e.fire=1.6
+		return
+	e.fire-=dt
+	if e.fire<=0: boss_mechanics.attack(self,e)
+
 func boss_attack(e: Dictionary,dt: float) -> void:
+	var difficulty=int(e.get("difficulty",1))
+	if difficulty==0:
+		boss_attack_easy(e,dt)
+		return
 	if e.p.y<180 and e.dash_time<=0: return
 	e.phase_age=float(e.get("phase_age",0))+dt
 	# Special attacks are credited only after their warning and active window.
@@ -755,7 +817,7 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 	if e.dash_time>0 or e.dash_wait>0 or e.warning>0: return
 	e.support_fire=float(e.get("support_fire",1.0))-dt
 	if e.support_fire<=0:
-		e.support_fire=maxf(1.0,2.1-minf(director.sector*0.025,0.65))*1.25
+		e.support_fire=maxf(1.0,2.1-minf(director.sector*0.025,0.65))*(1.25 if difficulty==1 else 1.0)
 		spread(e.p+Vector2(0,30),e.p.direction_to(player),3+mini(2,int(director.sector/10.0)),0.24,205+minf(director.sector*2,65))
 		sound("boss_volley")
 	if float(e.get("attack_pending",0))>0: return
@@ -766,12 +828,13 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 func update_enemy(e: Dictionary,dt: float) -> void:
 	var kind: String = e.get("kind","scout")
 	var pace: float=e.get("pace",1.0)
+	var difficulty=int(e.get("difficulty",1))
 	e.age = float(e.get("age",0.0))+dt
 	e.hit = maxf(0,float(e.get("hit",0.0))-dt)
 	e.slow = maxf(0,float(e.get("slow",0.0))-dt)
 	# Standard ships get a short attack pass, then leave the field.
-	var pass_limit=maxf(495.0,player.y+45) if kind in ["rammer","scout"] else 495.0
-	if kind!="boss" and (e.age>=12.0 or e.p.y>pass_limit or (e.age>3.0 and e.p.y>player.y+40) or int(e.get("volleys",0))>=2) and float(e.get("warning",0))<=0:
+	var pass_limit=maxf(495.0,player.y+45) if difficulty!=0 and kind in ["rammer","scout"] else 495.0
+	if kind!="boss" and (e.age>=12.0 or e.p.y>pass_limit or (e.age>3.0 and e.p.y>player.y+40) or int(e.get("volleys",0))>=2) and (difficulty==0 or float(e.get("warning",0))<=0):
 		e.retreat = true
 		e.warning = 0.0
 	if e.get("retreat",false):
@@ -781,12 +844,15 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 	var move = Vector2(sin(elapsed*2+e.phase)*48*pace,e.v)
 	match kind:
 		"rammer":
-			if e.p.y>105:
+			if difficulty==0 and e.p.y>105:
+				var aim: Vector2=e.p.direction_to(player)
+				move=Vector2(clampf(aim.x,-0.65,0.65),maxf(0.45,aim.y)).normalized()*float(e.v)
+			elif e.p.y>105:
 				var ram_state=int(e.get("ram_state",0))
 				var aim: Vector2=e.p.direction_to(player)
 				if ram_state==0 and e.p.distance_to(player)<310 and player.y>e.p.y+25:
 					e.ram_state=1
-					e.ram_charge=0.65
+					e.ram_charge=0.65 if difficulty==1 else 0.50
 					e.ram_aim=Vector2(clampf(aim.x,-0.85,0.85),maxf(0.35,aim.y)).normalized()
 					ram_state=1
 				if ram_state==1:
@@ -794,9 +860,9 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 					move=Vector2.DOWN*float(e.v)*0.20
 					if e.ram_charge<=0:
 						e.ram_state=2
-						e.ram_charge=1.35
+						e.ram_charge=1.35 if difficulty==1 else 1.15
 				elif ram_state==2:
-					move=e.ram_aim*float(e.v)*2.35
+					move=e.ram_aim*float(e.v)*(2.35 if difficulty==1 else 2.65)
 					e.ram_charge-=dt
 					if e.ram_charge<=0: e.retreat=true
 				else:
@@ -838,16 +904,16 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 				beams.append({"a":e.p,"b":end,"life":0.40,"duration":0.40,"c":RED,"width":7.0,"kind":"laser"})
 				if Geometry2D.get_closest_point_to_segment(player,e.p,end).distance_to(player) < 17:
 					hurt_player(2)
-				e.fire = 2.85*1.25
+				e.fire = 2.85*(1.25 if difficulty==1 else 1.0)
 				e.volleys = int(e.get("volleys",0))+1
 		elif e.fire <= 0:
 			e.aim = e.p.direction_to(player)
 			e.beam_origin = e.p
-			e.warning = 1.20
+			e.warning = [1.25,1.20,1.05][difficulty]
 		return
 	if e.fire > 0: return
 	var aim: Vector2 = e.p.direction_to(player)
-	if kind=="interceptor":
+	if kind=="interceptor" and difficulty!=0:
 		var lead=(target-player).limit_length(100.0)
 		aim=e.p.direction_to(clamp_position(player+lead*0.55))
 	match kind:
@@ -860,7 +926,7 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 	e.volleys = int(e.get("volleys",0))+1
 	if e.get("trait","")=="burst" and kind!="sniper":
 		spread(e.p,aim,2,0.30,210)
-	e.fire = float(ENEMY_DATA[kind][3])*0.88*1.25
+	e.fire = float(ENEMY_DATA[kind][3])*0.88*(1.25 if difficulty==1 else 1.0)
 	visuals.pulse(e.p,ENEMY_COLORS[kind],22,0.22)
 
 func kill_enemy(index: int) -> void:
@@ -1422,13 +1488,24 @@ func draw_volume(id: String,label: String,y: float,index: int) -> void:
 	draw_circle(point,6,Color.WHITE)
 
 func draw_options() -> void:
-	draw_rect(Rect2(24,192,432,546),Color(0.025,0.055,0.10,0.96))
-	draw_rect(Rect2(24,192,432,546),Color("#36576f"),false,1.0)
-	centered("ОПЦИИ",266,38,CYAN)
+	draw_rect(Rect2(24,138,432,660),Color(0.025,0.055,0.10,0.96))
+	draw_rect(Rect2(24,138,432,660),Color("#36576f"),false,1.0)
+	centered("ОПЦИИ",205,38,CYAN)
 	draw_volume("music","Музыка",MUSIC_Y,0)
 	draw_volume("sfx","Звуковые эффекты",SFX_Y,1)
-	centered("Настройки сохраняются автоматически",562,16,Color("#a3bbcc"))
-	menu_button(OPTIONS_BACK,"НАЗАД",2)
+	centered("Сложность",505,23,CYAN if menu_focus==2 else Color.WHITE)
+	for i in range(3):
+		var rect=difficulty_rect(i)
+		var selected=i==audio_settings.difficulty
+		draw_rect(rect,Color("#1c475e") if selected else Color("#112a3e"))
+		draw_rect(rect,CYAN if selected else Color("#406d88"),false,2.0 if selected else 1.0)
+		var label=DIFFICULTY_NAMES[i]
+		var w=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+		text_at(label,rect.position+Vector2((rect.size.x-w)/2,34),15,CYAN if selected else Color.WHITE)
+	centered(DIFFICULTY_HINTS[audio_settings.difficulty],611,18,GOLD)
+	centered("Новая сложность — для новых врагов",643,15,Color("#a3bbcc"))
+	centered("Настройки сохраняются автоматически",674,15,Color("#a3bbcc"))
+	menu_button(OPTIONS_BACK,"НАЗАД",3)
 
 func _draw() -> void:
 	var home=state in ["menu","confirm_new"] or (state=="options" and options_return=="menu")
@@ -1548,7 +1625,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.4.3 • EQUILIBRIUM",810,15,Color("#85a6b8"))
+			centered("0.4.4 • CHOICE",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)

@@ -2,6 +2,7 @@ extends RefCounted
 const DEFAULT_PATH = "user://audio.cfg"
 var values = {"music":100,"sfx":100}
 var path = DEFAULT_PATH
+var difficulty=1 # 0 Easy (0.4.1), 1 Normal (0.4.3), 2 Hard (0.4.2)
 
 func load_settings() -> void:
 	var cfg = ConfigFile.new()
@@ -10,12 +11,15 @@ func load_settings() -> void:
 			var stored = cfg.get_value("audio",id,100)
 			if stored is int or stored is float:
 				values[id]=clampi(int(stored),0,100)
+		var stored_difficulty=cfg.get_value("game","difficulty",1)
+		difficulty=clampi(stored_difficulty,0,2) if stored_difficulty is int else 1
 	apply_all()
 
 func save_settings() -> Error:
 	var cfg=ConfigFile.new()
 	for id in values:
 		cfg.set_value("audio",id,values[id])
+	cfg.set_value("game","difficulty",difficulty)
 	return cfg.save(path)
 
 func set_percent(id: String,percent: int) -> void:

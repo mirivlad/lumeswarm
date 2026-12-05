@@ -152,3 +152,10 @@
 - [x] Keep early first shots and boss phase completion gates.
 - [x] Four of five fixed test pilots survive the 100-second introductory test, compared with three in 0.4.2.
 - [ ] Human playtest on mouse and touchscreen.
+
+### 0.4.4 — Choice
+- [x] Persistent Easy (0.4.1), Normal (0.4.3), Hard (0.4.2) profiles, not just hull multipliers.
+- [x] Difficulty controls in main/pause options; touch, mouse and keyboard navigation.
+- [x] Preserve existing enemies and active attacks during a change; apply new profile to new enemies.
+- [x] Historical budget, hull, first-shot, boss-gate, configuration and save compatibility tests; rendered options screenshot.
+- [ ] Human playtest of all three modes on mobile.

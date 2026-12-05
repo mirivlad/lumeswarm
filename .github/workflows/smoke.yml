@@ -121,3 +121,12 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/resistance_042.gd 2>&1 | tee resistance.log
           grep -q 'RESISTANCE PASS' resistance.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' resistance.log; then exit 1; fi
+      - name: Difficulty profiles and preferences
+        shell: bash
+        run: |
+          set -o pipefail
+          export XDG_DATA_HOME="$(mktemp -d)"
+          trap 'rm -rf "$XDG_DATA_HOME"' EXIT
+          timeout 45 /tmp/godot --headless --path . --script tests/difficulty_044.gd 2>&1 | tee difficulty.log
+          grep -q 'DIFFICULTY PASS' difficulty.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' difficulty.log; then exit 1; fi
