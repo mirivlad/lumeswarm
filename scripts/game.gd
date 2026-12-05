@@ -652,7 +652,7 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
 		health=ceili(health*1.5*(1.0+maxf(0,director.sector-9)*0.025))
-	health=roundi(roundi(health*1.15)*RESISTANCE[kind])
+	health=maxi(1,roundi(roundi(roundi(health*1.15)*RESISTANCE[kind])*0.8))
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
@@ -664,7 +664,7 @@ func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma")
 
 func enemy_shot(pos: Vector2, direction: Vector2, speed_: float = 220.0, radius: float = 5.0) -> void:
 	if hostile.size() < mini(LIMIT_HOSTILE,director.projectile_budget()):
-		hostile.append({"p":pos,"v":direction.normalized()*speed_*minf(1.0,0.78+director.sector*0.035),"r":radius,"life":7.0})
+		hostile.append({"p":pos,"v":direction.normalized()*speed_*0.90*minf(1.0,0.78+director.sector*0.035),"r":radius,"life":7.0})
 
 func spread(pos: Vector2, direction: Vector2, n: int, angle: float, velocity: float) -> void:
 	var available = mini(n,maxi(0,director.projectile_budget()-hostile.size()))
@@ -755,7 +755,7 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 	if e.dash_time>0 or e.dash_wait>0 or e.warning>0: return
 	e.support_fire=float(e.get("support_fire",1.0))-dt
 	if e.support_fire<=0:
-		e.support_fire=maxf(1.0,2.1-minf(director.sector*0.025,0.65))
+		e.support_fire=maxf(1.0,2.1-minf(director.sector*0.025,0.65))*1.25
 		spread(e.p+Vector2(0,30),e.p.direction_to(player),3+mini(2,int(director.sector/10.0)),0.24,205+minf(director.sector*2,65))
 		sound("boss_volley")
 	if float(e.get("attack_pending",0))>0: return
@@ -786,7 +786,7 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 				var aim: Vector2=e.p.direction_to(player)
 				if ram_state==0 and e.p.distance_to(player)<310 and player.y>e.p.y+25:
 					e.ram_state=1
-					e.ram_charge=0.50
+					e.ram_charge=0.65
 					e.ram_aim=Vector2(clampf(aim.x,-0.85,0.85),maxf(0.35,aim.y)).normalized()
 					ram_state=1
 				if ram_state==1:
@@ -794,9 +794,9 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 					move=Vector2.DOWN*float(e.v)*0.20
 					if e.ram_charge<=0:
 						e.ram_state=2
-						e.ram_charge=1.15
+						e.ram_charge=1.35
 				elif ram_state==2:
-					move=e.ram_aim*float(e.v)*2.65
+					move=e.ram_aim*float(e.v)*2.35
 					e.ram_charge-=dt
 					if e.ram_charge<=0: e.retreat=true
 				else:
@@ -838,12 +838,12 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 				beams.append({"a":e.p,"b":end,"life":0.40,"duration":0.40,"c":RED,"width":7.0,"kind":"laser"})
 				if Geometry2D.get_closest_point_to_segment(player,e.p,end).distance_to(player) < 17:
 					hurt_player(2)
-				e.fire = 2.85
+				e.fire = 2.85*1.25
 				e.volleys = int(e.get("volleys",0))+1
 		elif e.fire <= 0:
 			e.aim = e.p.direction_to(player)
 			e.beam_origin = e.p
-			e.warning = 1.05
+			e.warning = 1.20
 		return
 	if e.fire > 0: return
 	var aim: Vector2 = e.p.direction_to(player)
@@ -860,7 +860,7 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 	e.volleys = int(e.get("volleys",0))+1
 	if e.get("trait","")=="burst" and kind!="sniper":
 		spread(e.p,aim,2,0.30,210)
-	e.fire = float(ENEMY_DATA[kind][3])*0.88
+	e.fire = float(ENEMY_DATA[kind][3])*0.88*1.25
 	visuals.pulse(e.p,ENEMY_COLORS[kind],22,0.22)
 
 func kill_enemy(index: int) -> void:
@@ -1548,7 +1548,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.4.2 • RESISTANCE",810,15,Color("#85a6b8"))
+			centered("0.4.3 • EQUILIBRIUM",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)

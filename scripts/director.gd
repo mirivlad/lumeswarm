@@ -64,7 +64,7 @@ func enemy_budget() -> int:
 	return mini(90,([5,6,4,9,10,10] if sector==0 else [6,9,4,12,14,10])[phase]+maxi(mini(sector,5),int(sector*0.75)))
 
 func projectile_budget() -> int:
-	return (36 if boss_active else ([11,14,10,20,23,36] if sector==0 else [11,19,10,27,32,36])[phase])+mini(sector*4,24)+mini(maxi(0,sector-6)*2,110)
+	return roundi(((36 if boss_active else ([11,14,10,20,23,36] if sector==0 else [11,19,10,27,32,36])[phase])+mini(sector*4,24)+mini(maxi(0,sector-6)*2,110))*0.8)
 
 func tick(game, dt: float) -> void:
 	if transition > 0:
@@ -153,7 +153,7 @@ func tick(game, dt: float) -> void:
 		var col=i%7
 		var px=clampf(x+(col-(columns-1)*0.5)*56,25,455) if count<=5 else 35+col*410.0/maxi(1,columns-1)
 		game.spawn_kind(kind,Vector2(px,-35-i*27 if count<=5 else -35-row*75-col*12),trait_)
-	spawn_in = ([1.0,2.0,2.5,2.55,2.25] if sector==0 else [1.0,1.65,2.5,1.85,1.55])[phase] / (1.0+minf(sector*0.045,0.40))
+	spawn_in = ([1.0,2.0,2.5,2.55,2.25] if sector==0 else [1.0,1.65,2.5,1.85,1.55])[phase] * 1.15 / (1.0+minf(sector*0.045,0.40))
 
 func boss_defeated(game, wreck: Dictionary) -> void:
 	if not boss_active: return

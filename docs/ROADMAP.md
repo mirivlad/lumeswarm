@@ -145,3 +145,10 @@
 - [x] Doubled boss hull, supplemental volleys, completed-special and minimum-time phase gates.
 - [x] Regression tests covering actual attack timings, rams reaching player, all 60 boss phases and save roundtrip.
 - [ ] Human playtest and late-game tuning.
+
+### 0.4.3 — Equilibrium
+- [x] Lower hull and projectile budgets by 20%; slower hostile projectiles and repeat volleys.
+- [x] More reaction time for rammer and sniper attacks; slightly longer intervals between formations.
+- [x] Keep early first shots and boss phase completion gates.
+- [x] Four of five fixed test pilots survive the 100-second introductory test, compared with three in 0.4.2.
+- [ ] Human playtest on mouse and touchscreen.

@@ -74,7 +74,7 @@ func verify() -> void:
 			if kind=="boss":
 				previous+=mini(sector,5)*45+maxi(0,sector-5)*18
 				previous=ceili(previous*1.5*(1.0+maxf(0,sector-9)*0.025))
-			assert(e.maxhp==roundi(roundi(previous*1.15)*g.RESISTANCE[kind]),kind)
+			assert(e.maxhp==maxi(1,roundi(roundi(roundi(previous*1.15)*g.RESISTANCE[kind])*0.8)),kind)
 			assert(is_equal_approx(e.v,(spec[2]+minf(35,sector*5))*1.15),kind)
 			assert(e.pace==1.15)
 	print("FLOW PASS: shuffled soundtrack, equal-power overlap, paused fade, boss suspend/resume, playlist restore, natural end seek, enemy hull and speed +15%")

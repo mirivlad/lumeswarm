@@ -18,7 +18,7 @@ func verify() -> void:
 		while e.volleys==0 and time<3:
 			g.update_enemy(e,1.0/60)
 			time+=1.0/60
-		assert(e.volleys>0 and time<=2.1 ,str([kind,time]))
+		assert(e.volleys>0 and time<=2.25 ,str([kind,time]))
 		first_shots.append([kind,snappedf(time,0.01)])
 	g.start_run()
 	g.spawn_kind("rammer",Vector2(240,150))
