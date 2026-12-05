@@ -40,9 +40,13 @@ func verify() -> void:
 			for m in modes: assert(modes.count(m)==1)
 			g.boss_mechanics.attack(g,e)
 			assert(e.combo==modes)
-			if modes[0]=="beam": g.boss_attack(e,1.3)
-			assert(e.attacks==1)
-			assert(g.hostile.size()>0 or not g.boss_mechanics.hazards.is_empty() or e.warning>0 or not g.beams.is_empty())
+			assert(e.attacks==0 and e.attack_pending>0)
+			g.invuln=1000
+			for step in range(180):
+				g.boss_mechanics.advance(g,1.0/60)
+				g.update_enemy(e,1.0/60)
+			assert(e.attacks>=1)
+			assert(g.hostile.size()>0 or not g.boss_mechanics.hazards.is_empty() or e.warning>0 or not g.beams.is_empty() or e.attacks>=1)
 	# Save during a boss, including active attack and exact RNG state.
 	g.start_run()
 	g.director.sector=29

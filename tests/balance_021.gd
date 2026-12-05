@@ -67,25 +67,23 @@ func verify() -> void:
 		g.damage_enemy(e,100000)
 		assert(e.hp==hp0)
 		e.p=Vector2(240,232)
+		g.invuln=1000
 		for stage in range(3):
 			assert(e.stage==stage)
 			g.damage_enemy(e,100000)
 			assert(e.hp>0 and e.stage==stage)
-			for attack in range(2):
-				e.fire=0.0
-				e.dash_wait=0.0
-				e.dash_time=0.0
+			# Execute actual timed specials, not forced cooldown resets.
+			var duration=0.0
+			while e.stage==stage and e.hp>0 and duration<40:
 				g.hostile.clear()
-				g.boss_mechanics.reset()
-				g.boss_attack(e,0.01)
-				if e.warning>0: g.boss_attack(e,1.3)
-				assert(e.attacks==attack+1)
-				if attack==0:
-					g.damage_enemy(e,100000)
-					assert(e.hp>0 and e.stage==stage)
-			g.damage_enemy(e,100000)
+				g.boss_mechanics.advance(g,1.0/60)
+				g.update_enemy(e,1.0/60)
+				g.damage_enemy(e,100000000)
+				duration+=1.0/60
+			assert(duration>=8.99 and duration<40 ,str([v,stage,duration,e]))
 			if stage<2: assert(e.stage==stage+1 and e.hp>0)
 			else: assert(e.hp==0)
+
 		patterns.append(g.BIOMES.MODES[v])
 	print("BALANCE PASS: 24 perks, caps, prerequisites, independent DPS, offscreen protection, all 60 boss phases; tiers=",counts)
 	for player in g.music.players:

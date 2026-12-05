@@ -40,10 +40,13 @@ func attack(g,e: Dictionary) -> void:
 	# Extras share the same attack window; primary owns the beam/dash state.
 	for i in range(1,modes.size()): perform(g,e,modes[i])
 	perform(g,e,modes[0])
-	if modes[0]=="beam": return
-	e.attacks+=1
+	# The longest constituent attack owns the cycle completion time.
+	var duration=0.35
+	for m in modes:
+		duration=maxf(duration,float({"beam":1.70,"dash":2.10,"mine":1.85,"gravity":2.55,"wall":1.75,"sweep":1.70,"shield":1.65}.get(m,0.35)))
+	e.attack_pending=duration
 	e.pattern+=1
-	e.fire=2.35-e.stage*0.18
+	e.fire=1.15
 	g.visuals.pulse(e.p,BIOMES.COLORS[e.variant],55,0.35)
 	g.visuals.impact.add("charge",e.p,70,BIOMES.COLORS[e.variant],0.45)
 
@@ -54,10 +57,10 @@ func perform(g,e: Dictionary,m: String) -> void:
 	elif m in ["beam","dash","mine","wall","sweep","gravity"]: g.sound("boss_charge")
 	elif m in ["shield","repair","summon"]: g.sound("boss_support")
 	match m:
-		"fan": g.spread(e.p+Vector2(0,35),aim,5+stage*2,0.28,175+stage*22)
+		"fan": g.spread(e.p+Vector2(0,35),aim,6+stage*2,0.26,190+stage*25+minf(g.director.sector*1.5,50))
 		"cross":
-			g.spread(e.p+Vector2(-45,20),aim.rotated(-0.45),4,0.23,200)
-			g.spread(e.p+Vector2(45,20),aim.rotated(0.45),4,0.23,200)
+			g.spread(e.p+Vector2(-45,20),aim.rotated(-0.45),4,0.23,220+minf(g.director.sector*1.5,45))
+			g.spread(e.p+Vector2(45,20),aim.rotated(0.45),4,0.23,220+minf(g.director.sector*1.5,45))
 		"summon":
 			for i in range(2+int(stage==2)):
 				if g.enemies.size()<g.director.enemy_budget():
@@ -70,12 +73,12 @@ func perform(g,e: Dictionary,m: String) -> void:
 			return
 		"lanes":
 			for i in range(5):
-				if i!=e.pattern%5: g.enemy_shot(Vector2(48+i*96,e.p.y+35),Vector2.DOWN,155+stage*18,7)
+				if i!=e.pattern%5: g.enemy_shot(Vector2(48+i*96,e.p.y+35),Vector2.DOWN,170+stage*20+minf(g.director.sector*1.5,45),7)
 		"spiral":
 			for i in range(4+stage):
 				var angle=e.pattern*0.47+i*0.18
-				g.enemy_shot(e.p,Vector2.from_angle(angle),180+stage*20,5)
-				g.enemy_shot(e.p,Vector2.from_angle(angle+PI),180+stage*20,5)
+				g.enemy_shot(e.p,Vector2.from_angle(angle),195+stage*22+minf(g.director.sector*1.5,50),5)
+				g.enemy_shot(e.p,Vector2.from_angle(angle+PI),195+stage*22+minf(g.director.sector*1.5,50),5)
 		"mine":
 			add("mine",g.player.clamp(Vector2(65,180),Vector2(415,790)),62+stage*8,1.05,0.45)
 			if stage>=1: add("mine",Vector2(clampf(g.player.x+(-110 if e.pattern%2==0 else 110),65,415),clampf(g.player.y-70,180,790)),49,1.35,0.45)

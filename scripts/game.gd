@@ -20,6 +20,7 @@ const ENEMY_DATA = {
 	"sniper": [8,18.0,68.0,4.0,4],
 	"boss": [220,67.0,65.0,1.6,28],
 }
+const RESISTANCE = {"scout":1.5,"gunner":2.0,"rammer":2.5,"interceptor":1.8,"heavy":2.2,"carrier":2.5,"sniper":1.8,"boss":2.0}
 const ENEMY_COLORS = {"scout":Color("#ff839c"),"gunner":Color("#ffb85a"),"rammer":Color("#f052ba"),"interceptor":Color("#ff754b"),"heavy":Color("#b695ff"),"carrier":Color("#83f3bd"),"sniper":Color("#f7d9ff"),"boss":Color("#ff78b9")}
 var director = preload("res://scripts/director.gd").new()
 var hostile: Array[Dictionary] = []
@@ -651,11 +652,11 @@ func spawn_kind(kind: String, pos: Vector2, trait_: String = "") -> void:
 	if kind == "boss":
 		health += mini(director.sector,5)*45+maxi(0,director.sector-5)*18
 		health=ceili(health*1.5*(1.0+maxf(0,director.sector-9)*0.025))
-	health=roundi(health*1.15)
+	health=roundi(roundi(health*1.15)*RESISTANCE[kind])
 	var start = pos
 	if kind == "interceptor":
 		start = Vector2(-30 if pos.x < 240 else 510, rng.randf_range(150,370))
-	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":(spec[2]+minf(35,director.sector*5))*1.15,"pace":1.15,"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":float(spec[3])*0.88+rng.randf_range(0.0,0.5),"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
+	enemies.append({"id":enemy_serial,"p":start,"hp":health,"maxhp":health,"r":spec[1],"v":(spec[2]+minf(35,director.sector*5))*1.15,"pace":1.15,"heavy":kind in ["heavy","carrier","boss"],"phase":rng.randf_range(0,TAU),"kind":kind,"fire":rng.randf_range(0.4,0.9) if kind!="boss" else 0.7,"phase_age":0.0,"attack_pending":0.0,"support_fire":1.0,"ram_state":0,"ram_charge":0.0,"ram_aim":Vector2.DOWN,"warning":0.0,"aim":Vector2.DOWN,"age":0.0,"hit":0.0,"side":1.0 if start.x < 240 else -1.0,"value":spec[4],"variant":director.biome(),"stage":0,"attacks":0,"slow":0.0,"beam_origin":Vector2.ZERO,"pattern":0,"retreat":false,"volleys":0,"trait":trait_,"barrier":3 if trait_=="shielded" else 0,"guard":0.0,"dash_wait":0.0,"dash_time":0.0,"dash_x":240.0,"repaired_stage":-1})
 
 func shoot(p: Vector2, direction: Vector2, amount: int, kind: String = "plasma") -> void:
 	if bullets.size() < LIMIT_BULLETS:
@@ -696,24 +697,33 @@ func hurt_player(amount: int = 1) -> void:
 func can_hit(e: Dictionary) -> bool:
 	return int(e.get("hp",1))>0 and e.p.y >= 108+float(e.r)*0.35 and e.p.y < SIZE.y and e.p.x>=0 and e.p.x<=480 and (e.get("kind","scout")!="boss" or e.p.y>=180)
 
+func boss_required_attacks() -> int:
+	return 3 if director.sector<10 else 4
+
+func boss_phase_ready(e: Dictionary) -> bool:
+	return e.attacks>=boss_required_attacks() and float(e.get("phase_age",0))>=9.0 and float(e.get("attack_pending",0))<=0 and e.warning<=0 and e.dash_wait<=0 and e.dash_time<=0
+
+func advance_boss_phase(e: Dictionary) -> void:
+	var floor_hp=ceili(e.maxhp*[0.66,0.33,0.0][e.stage])
+	if e.hp>maxi(1,floor_hp) or not boss_phase_ready(e): return
+	if e.stage<2:
+		e.stage+=1
+		e.attacks=0
+		e.phase_age=0.0
+		e.fire=0.65
+		e.support_fire=1.1
+		visuals.pulse(e.p,BOSS_COLORS[e.variant],120,0.65)
+	else:
+		e.hp=0
+
 func damage_enemy(e: Dictionary, amount: int) -> void:
 	if not can_hit(e): return
 	if e.get("kind","scout")=="boss":
 		var stage: int = e.stage
 		if float(e.get("guard",0))>0: amount=maxi(1,int(ceil(amount*0.3)))
 		var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][stage]))
-		e.hp = maxi(floor_hp,int(e.hp)-amount)
-		if e.hp <= floor_hp:
-			if e.attacks < 2:
-				e.hp = maxi(1,floor_hp)
-			elif stage<2:
-				e.stage += 1
-				e.attacks = 0
-				e.warning = 0.0
-				e.fire = 0.6
-				visuals.pulse(e.p,BOSS_COLORS[e.variant],120,0.65)
-			else:
-				e.hp = 0
+		e.hp = maxi(maxi(1,floor_hp),int(e.hp)-amount)
+		advance_boss_phase(e)
 	else:
 		var absorb = mini(amount,int(e.get("barrier",0)))
 		if absorb>0:
@@ -723,7 +733,14 @@ func damage_enemy(e: Dictionary, amount: int) -> void:
 	e.hit = 0.12
 
 func boss_attack(e: Dictionary,dt: float) -> void:
-	if e.p.y<180 or e.dash_time>0 or e.dash_wait>0: return
+	if e.p.y<180 and e.dash_time<=0: return
+	e.phase_age=float(e.get("phase_age",0))+dt
+	# Special attacks are credited only after their warning and active window.
+	if float(e.get("attack_pending",0))>0:
+		e.attack_pending=maxf(0,float(e.attack_pending)-dt)
+		if e.attack_pending<=0:
+			e.attacks+=1
+			e.fire=1.15
 	if e.warning>0:
 		e.warning-=dt
 		if e.warning<=0:
@@ -732,10 +749,16 @@ func boss_attack(e: Dictionary,dt: float) -> void:
 			shake=maxf(shake,10.0)
 			sound("boss_beam")
 			if Geometry2D.get_closest_point_to_segment(player,e.beam_origin,end).distance_to(player)<21: hurt_player(2)
-			e.attacks+=1
-			e.pattern+=1
-			e.fire=1.6
-		return
+	# A launched special must finish before the next phase; no immunity after that.
+	advance_boss_phase(e)
+	if e.hp<=0 or state!="run": return
+	if e.dash_time>0 or e.dash_wait>0 or e.warning>0: return
+	e.support_fire=float(e.get("support_fire",1.0))-dt
+	if e.support_fire<=0:
+		e.support_fire=maxf(1.0,2.1-minf(director.sector*0.025,0.65))
+		spread(e.p+Vector2(0,30),e.p.direction_to(player),3+mini(2,int(director.sector/10.0)),0.24,205+minf(director.sector*2,65))
+		sound("boss_volley")
+	if float(e.get("attack_pending",0))>0: return
 	e.fire-=dt
 	if e.fire<=0: boss_mechanics.attack(self,e)
 
@@ -747,7 +770,8 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 	e.hit = maxf(0,float(e.get("hit",0.0))-dt)
 	e.slow = maxf(0,float(e.get("slow",0.0))-dt)
 	# Standard ships get a short attack pass, then leave the field.
-	if kind!="boss" and (e.age>=12.0 or e.p.y>495 or (e.age>3.0 and e.p.y>player.y+40) or int(e.get("volleys",0))>=2):
+	var pass_limit=maxf(495.0,player.y+45) if kind in ["rammer","scout"] else 495.0
+	if kind!="boss" and (e.age>=12.0 or e.p.y>pass_limit or (e.age>3.0 and e.p.y>player.y+40) or int(e.get("volleys",0))>=2) and float(e.get("warning",0))<=0:
 		e.retreat = true
 		e.warning = 0.0
 	if e.get("retreat",false):
@@ -757,10 +781,26 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 	var move = Vector2(sin(elapsed*2+e.phase)*48*pace,e.v)
 	match kind:
 		"rammer":
-			if e.p.y > 105:
-				# Limited steering; a charging enemy can be sidestepped.
-				var aim: Vector2 = e.p.direction_to(player)
-				move = Vector2(clampf(aim.x,-0.65,0.65),maxf(0.45,aim.y)).normalized()*float(e.v)
+			if e.p.y>105:
+				var ram_state=int(e.get("ram_state",0))
+				var aim: Vector2=e.p.direction_to(player)
+				if ram_state==0 and e.p.distance_to(player)<310 and player.y>e.p.y+25:
+					e.ram_state=1
+					e.ram_charge=0.50
+					e.ram_aim=Vector2(clampf(aim.x,-0.85,0.85),maxf(0.35,aim.y)).normalized()
+					ram_state=1
+				if ram_state==1:
+					e.ram_charge=maxf(0,float(e.ram_charge)-dt)
+					move=Vector2.DOWN*float(e.v)*0.20
+					if e.ram_charge<=0:
+						e.ram_state=2
+						e.ram_charge=1.15
+				elif ram_state==2:
+					move=e.ram_aim*float(e.v)*2.65
+					e.ram_charge-=dt
+					if e.ram_charge<=0: e.retreat=true
+				else:
+					move=Vector2(clampf(aim.x,-0.85,0.85),maxf(0.35,aim.y)).normalized()*float(e.v)*1.25
 		"interceptor":
 			move = Vector2(float(e.get("side",1.0))*float(e.v),(65+sin(e.age*3)*38)*pace)
 		"gunner","sniper","carrier","heavy":
@@ -803,10 +843,13 @@ func update_enemy(e: Dictionary,dt: float) -> void:
 		elif e.fire <= 0:
 			e.aim = e.p.direction_to(player)
 			e.beam_origin = e.p
-			e.warning = 1.25
+			e.warning = 1.05
 		return
 	if e.fire > 0: return
 	var aim: Vector2 = e.p.direction_to(player)
+	if kind=="interceptor":
+		var lead=(target-player).limit_length(100.0)
+		aim=e.p.direction_to(clamp_position(player+lead*0.55))
 	match kind:
 		"gunner","interceptor": enemy_shot(e.p,aim,250)
 		"heavy": spread(e.p,aim,5,0.21,200)
@@ -1115,6 +1158,10 @@ func tick(dt: float) -> void:
 	for i in range(enemies.size()-1,-1,-1):
 		var e = enemies[i]
 		update_enemy(e,dt)
+		if e.hp<=0:
+			kill_enemy(i)
+			if director.transition>0: return
+			continue
 		if state != "run": return
 		if e.p.y > SIZE.y+70 or (e.get("kind","scout")!="boss" and float(e.get("age",0))>18.0) or (e.get("kind","scout")=="interceptor" and (e.p.x < -90 or e.p.x > 570)):
 			enemies.remove_at(i)
@@ -1273,6 +1320,11 @@ func draw_enemy(e: Dictionary) -> void:
 			draw_circle(e.p+Vector2(0,e.r*0.65),5,GOLD)
 		"rammer":
 			draw_line(e.p,e.p-Vector2(0,25),Color(c,0.65),4,true)
+			if not e.get("retreat",false) and int(e.get("ram_state",0))==1:
+				draw_line(e.p,e.p+e.ram_aim*390,Color(GOLD,0.55),2,true)
+				draw_arc(e.p,e.r+9,0,TAU,32,GOLD,3,true)
+			elif not e.get("retreat",false) and int(e.get("ram_state",0))==2:
+				draw_line(e.p,e.p-e.ram_aim*65,Color(c,0.85),6,true)
 		"interceptor":
 			draw_line(e.p+Vector2(-18,0),e.p+Vector2(18,0),c,3,true)
 		"carrier":
@@ -1314,7 +1366,7 @@ func draw_enemy(e: Dictionary) -> void:
 			if e.guard>0: draw_arc(e.p,e.r+24,0,TAU,48,Color("#9beeff"),5,true)
 			draw_arc(e.p,e.r+9,0,TAU,48,Color(c,0.65),2,true)
 			var floor_hp = int(ceil(float(e.maxhp)*[0.66,0.33,0.0][e.stage]))
-			if e.attacks<2 and e.hp<=maxi(1,floor_hp):
+			if not boss_phase_ready(e) and e.hp<=maxi(1,floor_hp):
 				draw_arc(e.p,e.r+17,0,TAU,48,Color("#a8e8ff"),4,true)
 			if e.warning>0:
 				draw_line(e.beam_origin,e.beam_origin+e.aim*1100,Color(GOLD,0.7),3,true)
@@ -1496,7 +1548,7 @@ func _draw() -> void:
 				menu_button(MENU_SETTINGS,"ОПЦИИ",2)
 				menu_button(MENU_QUIT,"ВЫХОД",3)
 				centered("Сохранение: сектор %d • ур. %d"%[saved_run.director.sector+1,saved_run.game.level],748,18,GOLD)
-			centered("0.4.1 • FLOW",810,15,Color("#85a6b8"))
+			centered("0.4.2 • RESISTANCE",810,15,Color("#85a6b8"))
 		"confirm_new":
 			centered("НОВЫЙ ЗАБЕГ?",330,34,GOLD)
 			centered("Текущий забег будет заменён.",400,21)

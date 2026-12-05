@@ -138,3 +138,10 @@
 - [x] Increase new opponents' movement speed and hull by approximately 15%, retain attack telegraphs and saves.
 - [x] Regression checks for queue, actual audio playback transitions, boss resume and save lifecycle.
 - [ ] Subjective audio transition and balance evaluation on physical devices.
+
+### 0.4.2 — Resistance
+- [x] Earlier first volleys, directed telegraphed rams, flanking aim, class-specific hull.
+- [x] Mixed assault formations and escalating projectile budgets; gentler introductory sector.
+- [x] Doubled boss hull, supplemental volleys, completed-special and minimum-time phase gates.
+- [x] Regression tests covering actual attack timings, rams reaching player, all 60 boss phases and save roundtrip.
+- [ ] Human playtest and late-game tuning.

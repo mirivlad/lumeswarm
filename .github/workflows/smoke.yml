@@ -114,3 +114,10 @@ jobs:
           timeout 45 /tmp/godot --headless --path . --script tests/flow_041.gd 2>&1 | tee flow.log
           grep -q 'FLOW PASS' flow.log
           if grep -Eq 'SCRIPT ERROR|ERROR:' flow.log; then exit 1; fi
+      - name: Resistance attack timing and formations
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 45 /tmp/godot --headless --path . --script tests/resistance_042.gd 2>&1 | tee resistance.log
+          grep -q 'RESISTANCE PASS' resistance.log
+          if grep -Eq 'SCRIPT ERROR|ERROR:' resistance.log; then exit 1; fi
